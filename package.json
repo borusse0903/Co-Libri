@@ -1,0 +1,48 @@
+{
+  "name": "co-libri",
+  "version": "0.2.0",
+  "description": "Lokaler Solibri-Assistent",
+  "main": "app/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:portable": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "40.10.6",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "de.colibri.desktop",
+    "productName": "Co-Libri",
+    "files": [
+      "app/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "docs",
+        "to": "wissen",
+        "filter": [
+          "*.md",
+          "*.json",
+          "*.tsv",
+          "quellen/**/*.md",
+          "quellen/**/*.json",
+          "quellen/**/*.jsonl"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "app/assets/co-libri.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "installerIcon": "app/assets/co-libri.ico",
+      "uninstallerIcon": "app/assets/co-libri.ico"
+    },
+    "portable": {
+      "artifactName": "Co-Libri-${version}-Windows-x64.exe"
+    }
+  }
+}

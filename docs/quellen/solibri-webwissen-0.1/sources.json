@@ -1,0 +1,107 @@
+[
+  {
+    "id": "S001",
+    "url": "https://www.solibri.com/de",
+    "topic": "Grundlagen",
+    "lines": "124–171",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S002",
+    "url": "https://www.solibri.com/de/solutions/ids-workflows",
+    "topic": "IDS",
+    "lines": "122–211",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S003",
+    "url": "https://www.solibri.com/de/solutions/automated-workflows",
+    "topic": "Automatisierung",
+    "lines": "125–171",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S004",
+    "url": "https://www.solibri.com/de/solutions/bim-quality-assurance/clash-detection",
+    "topic": "Kollision",
+    "lines": "145–171",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S005",
+    "url": "https://www.solibri.com/de/solutions/bim-quality-assurance/data-validation",
+    "topic": "Datenvalidierung",
+    "lines": "149–166",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S006",
+    "url": "https://www.solibri.com/de/solutions/bim-quality-assurance/accessibility",
+    "topic": "Barrierefreiheit",
+    "lines": "142–166",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S007",
+    "url": "https://www.solibri.com/de/solutions/bim-quality-assurance/solibri-point-cloud",
+    "topic": "Punktwolken",
+    "lines": "149–165",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S008",
+    "url": "https://www.solibri.com/de/solutions/bim-quality-assurance/solibri-ai-powered-assistant",
+    "topic": "KI-Assistent",
+    "lines": "142–175",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S009",
+    "url": "https://www.solibri.com/de/integrations",
+    "topic": "Schnittstellen",
+    "lines": "140–158",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S010",
+    "url": "https://www.solibri.com/de/our-offerings",
+    "topic": "Produktstufen",
+    "lines": "143–250",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S011",
+    "url": "https://www.solibri.com/de/solutions/webchecker",
+    "topic": "WebChecker",
+    "lines": "125–311",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S012",
+    "url": "https://www.solibri.com/de/products/solibri-office",
+    "topic": "Legacy",
+    "lines": "127–225",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S013",
+    "url": "https://www.solibri.com/articles/solibri-ids-editor-release-notes-july-2026",
+    "topic": "IDS Editor 2026-07",
+    "lines": "160–225",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S014",
+    "url": "https://www.solibri.com/articles/solibri-release-notes-september-2026",
+    "topic": "Release 2026-09",
+    "lines": "153–210",
+    "status": "selected_sections_reviewed"
+  },
+  {
+    "id": "S015",
+    "url": "https://www.solibri.com/articles/solibri-release-notes-26-9-1",
+    "topic": "Release 26.9.1",
+    "lines": "148–203",
+    "status": "selected_sections_reviewed"
+  }
+]

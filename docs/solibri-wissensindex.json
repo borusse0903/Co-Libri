@@ -1,0 +1,363 @@
+{
+  "schema_version": 1,
+  "root": "docs",
+  "web": {
+    "records": "quellen/solibri-webwissen-0.1/knowledge.jsonl",
+    "sources": "quellen/solibri-webwissen-0.1/sources.json",
+    "coverage": "quellen/solibri-webwissen-0.1/coverage.json",
+    "source_type": "vendor_website",
+    "evidence": "paraphrased_vendor_claim",
+    "record_id_prefix": "WEB-",
+    "metadata_match_key": "source_id",
+    "source_scopes": {
+      "S002": {
+        "scope": "IDS-Workflow und Lizenzangaben zum Erfassungsstand"
+      },
+      "S003": {
+        "scope": "Herstellerbeschreibung der Automatisierung. Unterstützte Aktionen im Zielbuild offen."
+      },
+      "S007": {
+        "scope": "Punktwolken-Funktion, Lizenzverfügbarkeit anhand Produktstufe und Release prüfen"
+      },
+      "S008": {
+        "scope": "Premium-Beta zum Erfassungsstand",
+        "products": [
+          "Premium"
+        ]
+      },
+      "S009": {
+        "scope": "Integrationsangebot zum Erfassungsstand. Verfügbarkeit pro Build, Konto und Lizenz offen."
+      },
+      "S010": {
+        "scope": "Angebotsstand am Erfassungsdatum, einschließlich zeitabhängiger Tokenkontingente",
+        "products": [
+          "Starter",
+          "Essential",
+          "Advanced",
+          "Premium"
+        ]
+      },
+      "S011": {
+        "scope": "Cloud-Beta zum Erfassungsstand. SMC-Download laut Quelle nur Premium.",
+        "products": [
+          "Advanced",
+          "Premium"
+        ]
+      },
+      "S012": {
+        "scope": "Legacy-Angebotsstand zum Erfassungsdatum. Bestehende Verträge individuell prüfen.",
+        "products": [
+          "Office",
+          "Advanced",
+          "Premium"
+        ]
+      },
+      "S013": {
+        "release_product": "Solibri IDS Editor",
+        "release_version": null,
+        "release_period": "2026-07",
+        "scope": "Editor-Release, numerische Version im Paket offen"
+      },
+      "S014": {
+        "release_product": "Solibri",
+        "release_version": null,
+        "release_period": "2026-09",
+        "scope": "September-Release, numerische Version im Paket offen"
+      },
+      "S015": {
+        "release_product": "Solibri",
+        "release_version": "26.9.1",
+        "scope": "Änderungen für dieses Release, Verfügbarkeit je Edition separat prüfen"
+      }
+    }
+  },
+  "documents": [
+    {
+      "path": "quellen/Co-Libri_Wissensbasis.md",
+      "source_type": "vendor_help_center_summary",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "Regelindex",
+        "SOL-001",
+        "SOL-216"
+      ],
+      "chunk_by": "heading",
+      "scope": "Zugeschriebene Artikelzusammenfassungen und separat gekennzeichnete Testvorschläge"
+    },
+    {
+      "path": "solibri-bedienwissen-anywhere.md",
+      "source_type": "tutorial_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "Edition",
+        "Anywhere",
+        "BCF",
+        "Modellsichtung"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": null
+    },
+    {
+      "path": "solibri-bedienwissen-bcf-kollaboration.md",
+      "source_type": "tutorial_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "BCF",
+        "CDE",
+        "Archicad"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": null
+    },
+    {
+      "path": "solibri-bedienwissen-bim-modellpruefung.md",
+      "source_type": "tutorial_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "Rollen",
+        "Modellprüfung",
+        "BCF"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": null
+    },
+    {
+      "path": "solibri-bedienwissen-fachmodelle-kombinieren.md",
+      "source_type": "tutorial_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "IFC",
+        "Koordination",
+        "Disziplin"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": null
+    },
+    {
+      "path": "solibri-bedienwissen-ito-mengenauswertung.md",
+      "source_type": "tutorial_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "ITO",
+        "Klassifikation",
+        "Volumen"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": null
+    },
+    {
+      "path": "solibri-bedienwissen-klassifikation.md",
+      "source_type": "tutorial_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "Klassifikation",
+        "LoadBearing"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": null
+    },
+    {
+      "path": "solibri-bedienwissen-kollisionspruefung-smc.md",
+      "source_type": "tutorial_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "SOL-001",
+        "Kollision",
+        "Ausnahmen"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": null
+    },
+    {
+      "path": "solibri-bedienwissen-model-checking-webinar.md",
+      "source_type": "tutorial_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "Navigation",
+        "Modellprüfung",
+        "BCF",
+        "ITO"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": null
+    },
+    {
+      "path": "solibri-bedienwissen-modellfarben.md",
+      "source_type": "tutorial_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "Visualisierung",
+        "Farbzuordnung"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": null
+    },
+    {
+      "path": "solibri-bedienwissen-regel-erstellen.md",
+      "source_type": "tutorial_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "Ruleset Manager",
+        "SOL-001",
+        "CSET"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": null
+    },
+    {
+      "path": "solibri-bedienwissen-regelsaetze.md",
+      "source_type": "local_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "CSET",
+        "SOL-001",
+        "SOL-216",
+        "Ruleset Manager"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": "26.4.0.99"
+    },
+    {
+      "path": "solibri-bedienwissen-sol238-barrierefreier-weg.md",
+      "source_type": "tutorial_observation",
+      "language": "de",
+      "retrieved": null,
+      "topics": [
+        "SOL-238",
+        "Barrierefreiheit"
+      ],
+      "chunk_by": "heading",
+      "solibri_build": null
+    }
+  ],
+  "overlap_policy": "Bei gleicher Frage die einschlägigste Quelle abrufen. Ergänzende Details oder abweichende Geltungsbereiche separat erhalten. Keine bestätigten exakten Textduplikate im Webbestand.",
+  "overlaps": [
+    {
+      "web_ids": [
+        "WEB-0001",
+        "WEB-0014",
+        "WEB-0015"
+      ],
+      "local_paths": [
+        "solibri-bedienwissen-bim-modellpruefung.md",
+        "solibri-bedienwissen-regel-erstellen.md"
+      ],
+      "relation": "overview_vs_workflow"
+    },
+    {
+      "web_ids": [
+        "WEB-0003",
+        "WEB-0004",
+        "WEB-0007",
+        "WEB-0044",
+        "WEB-0045",
+        "WEB-0046",
+        "WEB-0047"
+      ],
+      "local_paths": [
+        "ids-codeanalyse-schritt-1.md",
+        "ids-audit-tool-codeanalyse.md",
+        "ifctester-codeanalyse.md"
+      ],
+      "relation": "product_vs_standard"
+    },
+    {
+      "web_ids": [
+        "WEB-0008",
+        "WEB-0009",
+        "WEB-0011",
+        "WEB-0050"
+      ],
+      "local_paths": [
+        "solibri-api-codeanalyse-schritt-3.md",
+        "cset-codeanalyse.md"
+      ],
+      "relation": "product_vs_technical_evidence"
+    },
+    {
+      "web_ids": [
+        "WEB-0012",
+        "WEB-0013"
+      ],
+      "local_paths": [
+        "quellen/Co-Libri_Wissensbasis.md",
+        "solibri-bedienwissen-kollisionspruefung-smc.md"
+      ],
+      "relation": "overview_vs_rule_details"
+    },
+    {
+      "web_ids": [
+        "WEB-0016",
+        "WEB-0017",
+        "WEB-0055"
+      ],
+      "local_paths": [
+        "solibri-bedienwissen-sol238-barrierefreier-weg.md"
+      ],
+      "relation": "overview_and_distinct_rules"
+    },
+    {
+      "web_ids": [
+        "WEB-0025",
+        "WEB-0026",
+        "WEB-0027",
+        "WEB-0028"
+      ],
+      "local_paths": [
+        "solibri-bedienwissen-bcf-kollaboration.md",
+        "solibri-bedienwissen-anywhere.md"
+      ],
+      "relation": "current_snapshot_vs_historical_demo"
+    },
+    {
+      "web_ids": [
+        "WEB-0030",
+        "WEB-0031",
+        "WEB-0041",
+        "WEB-0042",
+        "WEB-0043"
+      ],
+      "local_paths": [
+        "solibri-bedienwissen-anywhere.md",
+        "solibri-bedienwissen-bim-modellpruefung.md"
+      ],
+      "relation": "edition_and_time_scope"
+    },
+    {
+      "web_ids": [
+        "WEB-0037"
+      ],
+      "local_paths": [
+        "solibri-bedienwissen-model-checking-webinar.md",
+        "solibri-bedienwissen-bim-modellpruefung.md"
+      ],
+      "relation": "browser_vs_desktop_export"
+    }
+  ],
+  "technical_context": {
+    "paths": [
+      "wissensbasis-abgleich.md",
+      "cset-inventar.tsv",
+      "regelabgleich.tsv",
+      "cset-codeanalyse.md",
+      "solibri-api-codeanalyse-schritt-3.md",
+      "ids-codeanalyse-schritt-1.md",
+      "idsedit-codeanalyse-schritt-2.md",
+      "ids-audit-tool-codeanalyse.md",
+      "ifctester-codeanalyse.md"
+    ],
+    "policy": "Gezielt als technische Belege abrufen und mit Quelltyp, Build und Nachweisgrenze kennzeichnen. Produkt- und Release-Aussagen begründen keine internen CSET-Felder."
+  }
+}

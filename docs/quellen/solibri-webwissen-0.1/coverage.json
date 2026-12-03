@@ -1,0 +1,19 @@
+{
+  "scope": "Selektive Erstauswertung der Solibri Herstellerwebsite, kein vollständiger Crawl",
+  "excluded": [
+    "Help Center (bereits separat vorhanden)",
+    "Nicht ausgewertete Unterseiten und ältere Release Notes",
+    "Videos, Bildinhalte, Webinare und externe Quellen",
+    "Nicht geprüfte Nutzungsrechte"
+  ],
+  "pending": [
+    "Einzelproduktseiten Starter, Essential, Advanced, Premium, Security+",
+    "Legacy Site, Anywhere, CheckPoint – Inhalte nicht ausgewertet",
+    "Gebäudelebenszyklus und Branchenunterseiten",
+    "Artikel- und Kundenstory-Archive",
+    "Weitere Release Notes",
+    "Vollständige Integrationsliste und Funktionsmatrix",
+    "buildingSMART Originalstandards (separater Auftrag)"
+  ],
+  "notes": "Paraphrasierte Herstellerangaben, keine unabhängigen Tests. Keine CSET-Feldzuordnungen oder normativen IDS-Schemata ableiten. Versions- und Lizenzangaben vor Nutzung prüfen."
+}

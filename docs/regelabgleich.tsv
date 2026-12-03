@@ -1,0 +1,64 @@
+Regelnummer	Dokumentationstiefe	CSET_Inventarschluessel	Zuordnungsstatus
+001	Einzelartikel-Zusammenfassung	Nr. 1 Allgemeine Ueberschneidungsregel.cset	Nummer und Fachthema kompatibel, Teilmapping geprüft
+009	Index	Nr. 9 Eigenschaftswerte muessen aus genehmigter Liste stammen.cset	Nummer und Thema kompatibel
+011	Index	Nr. 11 Modell muss Komponenten aufweisen.cset	Nummer und Thema kompatibel
+017	Index		Kein nummeriertes CSET im Korpus
+019	Index	Nr. 19 Raeume muessen ausreichend Fensterflaeche aufweisen.cset	Nummer und Thema kompatibel
+021	Index	Nr. 21 Komponenten müssen eindeutige Bezeichnung aufweisen.cset	Nummer und Thema kompatibel
+023	Index	Nr. 23 Komponenten muessen andere Komponenten beruehren.cset	Nummer und Thema kompatibel
+025	Index		Kein nummeriertes CSET im Korpus
+036	Index	Nr. 36 Raumanforderungen.cset	Nummer und Thema kompatibel
+037	Index	Nr. 37 Gesamtflaeche der Raeume auf jeder Gebaeudeetage.cset	Nummer und Thema kompatibel
+038	Index	Nr. 38 Raumanzahl auf jeder Etage.cset	Nummer und Thema kompatibel
+111	Index	Nr. 111 Analyse von Etagen und Bruttoflaechen.cset	Nummer und Thema kompatibel
+132	Index	Nr. 132 Raumflaeche.cset	Nummer und Thema kompatibel
+161	Index	Nr. 161 Abstaende zwischen Raeumen.cset	Nummer und Thema kompatibel
+162	Index	Nr. 162 Raeume muessen in Raumgruppen enthalten sein.cset	Nummer und Thema kompatibel
+171	Index	Nr. 171 Komponentenbemassungen muessen konsistent sein.cset	Nummer passt, Kurzthema breiter als Dateiname
+172	Index	Nr. 172 Brandmauern muessen die richtigen Wand-, Tuer- und Fenstertypen aufweisen.cset	Nummer und Thema kompatibel
+175	Index	Nr. 175 Raumgruppencontainer.cset	Nummer und Thema kompatibel
+176	Index	Nr. 176 Modellstruktur.cset	Nummer und Thema kompatibel
+179	Index	Nr. 179 Analyse der Fluchtwege.cset	Nummer und Thema kompatibel
+190	Index	Nr. 190 Brandabschnittsflaechen muessen innerhalb der Grenzen liegen.cset	Nummer und Thema kompatibel
+191	Index	Nr. 191 Raeume muessen in Brandabschnitten enthalten sein.cset	Nummer und Thema kompatibel
+202	Index	Nr. 202 Raumueberpruefung.cset	Nummer und Thema kompatibel
+203	Index	Nr. 203 Erforderliche Eigenschaftensaetze.cset	Nummer und Thema kompatibel
+206	Index	Nr. 206 Modellvergleich.cset	Nummer und Thema kompatibel
+207	Index	Nr. 207 Regel fuer barrierefreie Rampen.cset	Nummer und Thema kompatibel
+208	Index	Nr. 208 Regel fuer barrierefreie Tueren.cset	Nummer und Thema kompatibel
+209	Index	Nr. 209 Freie Bodenflaeche.cset	Nummer und Thema kompatibel
+210	Index	Nr. 210 Regel fuer barrierefreie Treppen.cset	Nummer und Thema kompatibel
+211	Index	Nr. 211 Regel fuer barrierefreie Fenster.cset	Nummer und Thema kompatibel
+212	Index	Nr. 212 Ueberpruefung der Gebaeudehuelle.cset	Nummer und Thema kompatibel
+213	Index	Nr. 213 Regel fuer Regallaenge.cset	Nummer und Thema kompatibel
+215	Index	Nr. 215 Zulaessige Profile.cset	Nummer und Thema kompatibel
+216	Einzelartikel-Zusammenfassung	Nr. 216 Wandueberpruefung.cset	Nummer und Fachthema kompatibel, Teilmapping geprüft
+218	Index	Nr. 218 Regel zur Ueberpruefung von Loechern in Elementen.cset	Nummer und Thema kompatibel
+220	Index	Nr. 220 Etagenabstand.cset	Nummer passt, Kurzthema und Dateiname abweichend
+221	Index	Nr. 221 Wandabstand.cset	Nummer und Thema kompatibel
+222	Index	Nr. 222 Komponentenabstand.cset	Nummer und Thema kompatibel
+223	Index	Nr. 223 Statikkomponenten passen in Architekturkomponenten.cset	Nummer und Thema kompatibel
+224	Index	Nr. 224 Architekturkomponenten sind gefuellt.cset	Nummer und Thema kompatibel
+225	Index	Nr. 225 Anzahl der Komponenten im Raum.cset	Nummer und Thema kompatibel
+226	Index	Nr. 226 Freier Raum vor Komponenten.cset	Nummer und Thema kompatibel
+228	Index	Nr. 228 Etagennamen muessen fortlaufend sein.cset	Nummer und Thema kompatibel
+230	Index	Nr. 230 Regelvorlage fuer Eigenschaften mit Komponentenfiltern.cset	Nummer und Thema kompatibel
+231	Index	Nr. 231 Vergleich zwischen Eigenschaftswerten.cset	Nummer und Thema kompatibel
+232	Index	Nr. 232 Manuelle Überprüfungsregel.cset	Nummer und Thema kompatibel
+233	Index	Nr. 233 Zulässige Balkenüberschneidungen.cset	Nummer und Thema kompatibel
+234	Index	Nr. 234 Komponente innerhalb der Komponente.cset	Nummer und Thema kompatibel
+235	Index		Kein nummeriertes CSET im Korpus
+236	Index		Kein nummeriertes CSET im Korpus
+237	Index	Nr. 237 Parkplatz.cset	Nummer und Thema kompatibel
+238	Index	Nr. 238 Regel fuer barrierefreien Weg.cset	Nummer und Thema kompatibel
+240	Index		Kein nummeriertes CSET im Korpus
+241	Index		Kein nummeriertes CSET im Korpus
+242	Index		Kein nummeriertes CSET im Korpus
+243	Index	Nr. 243 Anordnung der Ausgangstüren.cset	Nummer und Thema kompatibel
+244	Index	Nr. 244 IDS-Validierung.cset	Nummer und Thema kompatibel
+245	Index	Nr. 245 Kollisions-Prüfmatrix.cset	Nummer und Thema kompatibel
+246	Index	Nr. 246 Barrierefreier Raum.cset	Nummer und Thema kompatibel
+247	Index		Kein nummeriertes CSET im Korpus
+248	Index		Kein nummeriertes CSET im Korpus
+250	Index		Kein nummeriertes CSET im Korpus
+252	Index		Kein nummeriertes CSET im Korpus

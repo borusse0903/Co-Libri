@@ -1,0 +1,40 @@
+name: Windows release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Build and verify Windows x64 archive
+        run: |
+          $version = node -p "require('./package.json').version"
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Git tag and package version differ." }
+          npx --no-install electron-builder --win dir --x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $app = 'dist/win-unpacked'
+          foreach ($file in @('Co-Libri.exe','resources/app.asar','resources/wissen/solibri-wissensindex.json')) {
+            if (!(Test-Path "$app/$file")) { throw "Missing $file" }
+          }
+          $name = "Co-Libri-$version-Windows-x64.zip"
+          Compress-Archive -Path "$app/*" -DestinationPath "dist/$name"
+          $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -Encoding ascii "dist/$name.sha256"
+          "RELEASE_ARCHIVE=dist/$name" >> $env:GITHUB_ENV
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = node -p "require('./package.json').version"
+          gh release create $env:GITHUB_REF_NAME $env:RELEASE_ARCHIVE "$env:RELEASE_ARCHIVE.sha256" --verify-tag --title "Co-Libri $version" --notes "Portable Ausgabe für Windows x64. ZIP vollständig entpacken und Co-Libri.exe starten. Ollama und Sprachmodelle werden separat eingerichtet. Die EXE ist unsigniert."
