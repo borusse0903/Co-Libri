@@ -1,6 +1,6 @@
-# Co-Libri 0.2
+# Co-Libri 0.3
 
-Co-Libri ist ein lokaler Solibri-Bedienassistent für Windows. Die erste Version bietet einen Chat mit lokalem Verlauf, eine Suche in der mitgelieferten Solibri-Wissensbasis und Quellenhinweise unter den Antworten. Ein Screenshot kann als PNG, JPEG oder WebP mit der Frage übergeben werden.
+Co-Libri ist ein lokaler Solibri-Bedienassistent für Windows. Die Anwendung bietet einen Chat mit lokalem Verlauf und eine Suche in der mitgelieferten Solibri-Wissensbasis für fachliche Antworten. Ein Screenshot kann als PNG, JPEG oder WebP mit der Frage übergeben werden.
 
 ## Erste Verwendung
 

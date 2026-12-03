@@ -3,7 +3,8 @@ const ui = Object.fromEntries([...document.querySelectorAll('[id]')].map(element
 let state = { selected: 'qwen', current: null, chats: [] };
 let attachment;
 let pending = null;
-let checkingModel = false;
+let switchingModel = false;
+let partialAnswer = '';
 let downloading = false;
 let canceled = false;
 let modelStatus = {};
@@ -28,6 +29,48 @@ function setAttachment(value) {
   ui.attachment.hidden = !value;
   ui.attachment.textContent = value ? value.name + ' ×' : '';
 }
+function renderAnswer(bubble, text) {
+  function inline(element, value) {
+    for (const part of value.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)) {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        element.append(node('strong', '', part.slice(2, -2)));
+      } else {
+        element.append(part.startsWith('`') && part.endsWith('`') && part.length > 2
+          ? part.slice(1, -1) : part);
+      }
+    }
+  }
+
+  bubble.replaceChildren();
+  bubble.classList.add('formatted-answer');
+  let list;
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || /^[-*_]{3,}$/.test(trimmed)) {
+      list = null;
+      continue;
+    }
+    const item = /^(?:(\d+)\.|[-*•])\s+(.+)$/.exec(trimmed);
+    if (item) {
+      const tag = item[1] ? 'OL' : 'UL';
+      if (list?.tagName !== tag) {
+        list = node(tag.toLowerCase());
+        if (item[1]) list.start = Number(item[1]);
+        bubble.append(list);
+      }
+      const entry = node('li');
+      inline(entry, item[2]);
+      list.append(entry);
+    } else {
+      list = null;
+      const heading = /^#{1,6}\s+(.+)$/.exec(trimmed);
+      const paragraph = node(heading ? 'h3' : 'p');
+      inline(paragraph, heading ? heading[1] : trimmed.replace(/^>\s*/, ''));
+      bubble.append(paragraph);
+    }
+  }
+}
+
 function addMessage(message, offerQuickReply = false) {
   const row = node('article', 'message ' + message.role);
   if (message.role === 'assistant') {
@@ -38,7 +81,14 @@ function addMessage(message, offerQuickReply = false) {
   }
   const body = node('div', 'message-body');
   if (message.role === 'assistant') body.append(node('div', 'author', 'Co-Libri'));
-  body.append(node('div', 'bubble', message.text + (message.file ? '\n📎 ' + message.file : '')));
+  const text = message.role === 'assistant' && message.citations?.length
+    ? message.text.replace(/ ?\[(\d+)\]/g, (reference, number) =>
+      message.citations.some(citation => citation.number === Number(number)) ? '' : reference)
+    : message.text;
+  const bubble = node('div', 'bubble');
+  if (message.role === 'assistant') renderAnswer(bubble, text);
+  else bubble.textContent = text + (message.file ? '\n📎 ' + message.file : '');
+  body.append(bubble);
   if (offerQuickReply && message.quickReply === 'sol001-horizontal') {
     const choices = node('div', 'quick-replies');
     choices.setAttribute('role', 'group');
@@ -54,12 +104,6 @@ function addMessage(message, offerQuickReply = false) {
     }
     body.append(choices);
   }
-  if (message.citations?.length) {
-    const details = node('details', 'sources');
-    details.append(node('summary', '', 'Quellen'));
-    for (const cite of message.citations) details.append(node('p', '', '[' + cite.number + '] ' + cite.title + ' · ' + cite.source));
-    body.append(details);
-  }
   row.append(body);
   ui.messages.append(row);
 }
@@ -72,11 +116,11 @@ function render() {
     ui.history.append(button);
   }
   ui.messages.replaceChildren();
-  addMessage({ role: 'assistant', text: 'Hallo! Was möchtest du in Solibri überprüfen?' });
+  addMessage({ role: 'assistant', text: 'Hallo! Bereit für ein bisschen Ordnung in deinem BIM-Modell? Was möchtest du heute überprüfen?' });
   const messages = current()?.messages ?? [];
   messages.forEach((message, index) => addMessage(message, index === messages.length - 1 && !pending));
-  if (pending && pending === state.current) addMessage({ role: 'assistant', text: 'Ich suche in der Solibri-Wissensbasis und formuliere die Antwort …' });
-  ui.send.disabled = !!pending;
+  if (pending && pending === state.current) addMessage({ role: 'assistant', text: partialAnswer || 'Ich suche in der Solibri-Wissensbasis und formuliere die Antwort …' });
+  ui.send.disabled = !!pending || switchingModel;
   ui.messages.scrollTop = ui.messages.scrollHeight;
 }
 function drawModels() {
@@ -88,7 +132,26 @@ function drawModels() {
     radio.name = 'model';
     radio.id = 'model-' + id;
     radio.checked = state.selected === id;
-    radio.onchange = () => { state.selected = id; save(); };
+    radio.disabled = !!pending || switchingModel;
+    radio.onchange = async () => {
+      if (id === state.selected || pending || switchingModel) return;
+      switchingModel = true;
+      ui.send.disabled = true;
+      ui['runtime-status'].textContent = 'Sprachmodell wird gewechselt …';
+      drawModels();
+      try {
+        await api.unload(state.selected);
+        state.selected = id;
+        save();
+        await refresh('Sprachmodell gewechselt.');
+      } catch (e) {
+        ui['runtime-status'].textContent = e.message;
+      } finally {
+        switchingModel = false;
+        drawModels();
+        render();
+      }
+    };
     const label = node('label', '', model.name);
     label.htmlFor = radio.id;
     label.append(node('small', '', modelStatus[id]?.installed ? 'Installiert · lokal verfügbar' : model.size));
@@ -133,20 +196,8 @@ ui.composer.onsubmit = async event => {
   event.preventDefault();
   const quickReply = event.submitter?.dataset.reply;
   const text = quickReply ?? ui.question.value.trim();
-  if ((!text && !attachment) || pending || checkingModel) return;
+  if ((!text && !attachment) || pending || switchingModel) return;
   error();
-  checkingModel = true;
-  ui.send.disabled = true;
-  try {
-    const status = await api.status();
-    if (!status[state.selected]?.installed) throw new Error('Lade das ausgewählte Modell zuerst unter Einstellungen herunter.');
-  } catch (e) {
-    error(e.message);
-    ui.send.disabled = false;
-    if (!ui.preferences.open) ui.preferences.showModal();
-    refresh();
-    return;
-  } finally { checkingModel = false; }
   const message = text || 'Hilf mir, diesen Solibri-Screenshot einzuordnen.';
   let chat = current();
   if (!chat) {
@@ -162,12 +213,13 @@ ui.composer.onsubmit = async event => {
     ui.question.value = '';
     setAttachment(null);
   }
+  partialAnswer = '';
   pending = chat.id;
   save();
   render();
   try {
     const result = await api.answer({ model, history, text: message, image: file?.image });
-    chat.messages.push({ role: 'assistant', text: result.answer, citations: result.citations, quickReply: result.quickReply });
+    chat.messages.push({ role: 'assistant', text: result.answer, quickReply: result.quickReply });
     save();
   } catch (e) {
     chat.messages.pop();
@@ -179,7 +231,7 @@ ui.composer.onsubmit = async event => {
       error(e.message);
     }
     save();
-  } finally { pending = null; render(); }
+  } finally { pending = null; render(); if (ui.preferences.open) drawModels(); }
 };
 ui.question.onkeydown = event => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !ui.send.disabled) {
@@ -199,6 +251,14 @@ ui.attach.onclick = async () => {
   catch (e) { error(e.message); }
 };
 for (const button of document.querySelectorAll('[data-window]')) button.onclick = () => api.window(button.dataset.window);
+api.partial(text => {
+  if (!pending) return;
+  partialAnswer = text;
+  if (pending !== state.current || !text) return;
+  const bubble = ui.messages.lastElementChild?.querySelector('.bubble');
+  if (bubble) renderAnswer(bubble, text);
+  ui.messages.scrollTop = ui.messages.scrollHeight;
+});
 api.progress(event => {
   ui['runtime-status'].textContent = event.total && event.completed !== undefined
     ? 'Download läuft · ' + Math.floor(event.completed / event.total * 100) + ' %'

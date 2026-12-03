@@ -3,11 +3,13 @@ contextBridge.exposeInMainWorld('colibri', {
   load: () => ipcRenderer.invoke('state:load'),
   save: state => ipcRenderer.invoke('state:save', state),
   status: () => ipcRenderer.invoke('models:status'),
+  unload: id => ipcRenderer.invoke('models:unload', id),
   installRuntime: () => ipcRenderer.invoke('models:install-runtime'),
   pull: id => ipcRenderer.invoke('models:pull', id),
   cancel: () => ipcRenderer.invoke('models:cancel'),
   progress: callback => ipcRenderer.on('models:progress', (_, data) => callback(data)),
   window: action => ipcRenderer.invoke('window:action', action),
   attach: () => ipcRenderer.invoke('chat:attach'),
+  partial: callback => ipcRenderer.on('chat:partial', (_, text) => callback(text)),
   answer: data => ipcRenderer.invoke('chat:answer', data)
 });

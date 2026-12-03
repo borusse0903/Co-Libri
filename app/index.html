@@ -10,11 +10,14 @@
 </head>
 <body>
   <header class="titlebar">
-    <strong>Co-Libri</strong>
+    <div class="titlebar-brand">
+      <img src="assets/titlebar-head.png" alt="">
+      <strong>Co-Libri</strong>
+    </div>
     <div class="window-controls">
-      <button data-window="minimize" aria-label="Minimieren">−</button>
-      <button data-window="maximize" aria-label="Maximieren oder wiederherstellen">□</button>
-      <button data-window="close" aria-label="Schließen">×</button>
+      <button data-window="minimize" aria-label="Minimieren"><img src="assets/window-minimize.png" width="12" height="12" alt=""></button>
+      <button data-window="maximize" aria-label="Maximieren oder wiederherstellen"><img src="assets/window-maximize.png" width="12" height="12" alt=""></button>
+      <button data-window="close" aria-label="Schließen"><img src="assets/window-close.png" width="12" height="12" alt=""></button>
     </div>
   </header>
   <div class="workspace">
@@ -22,7 +25,7 @@
       <button id="new" class="accent new">＋ &nbsp; Neuer Chat</button>
       <div class="label">Verlauf</div>
       <nav id="history" aria-label="Chatverlauf"></nav>
-      <button id="settings" class="settings">⚙ &nbsp; Einstellungen</button>
+      <button id="settings" class="settings"><img src="assets/settings.png" alt=""> <span>Einstellungen</span></button>
     </aside>
     <main>
       <section id="messages" class="messages" aria-label="Gespräch" aria-live="polite"></section>
@@ -31,9 +34,9 @@
         <form id="composer" class="composer">
           <textarea id="question" aria-label="Nachricht" rows="2" placeholder="Schreib deinem Co-Libri …"></textarea>
           <div class="compose-actions">
-            <button type="button" class="attach" id="attach" aria-label="Screenshot hinzufügen">📎</button>
+            <button type="button" class="attach" id="attach" aria-label="Screenshot hinzufügen"><img src="assets/paperclip.png" alt=""></button>
             <button type="button" id="attachment" hidden></button>
-            <button id="send" class="accent send" aria-label="Nachricht senden">➤</button>
+            <button id="send" class="send" aria-label="Nachricht senden"><img src="assets/send.png" alt=""></button>
           </div>
         </form>
       </div>
