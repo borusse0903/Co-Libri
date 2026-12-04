@@ -4,6 +4,7 @@ let state = { selected: 'qwen', current: null, chats: [] };
 let attachment;
 let pending = null;
 let switchingModel = false;
+let choosingIfc = false;
 let partialAnswer = '';
 let downloading = false;
 let canceled = false;
@@ -57,7 +58,7 @@ function renderAnswer(bubble, text, streaming = false) {
   for (const [index, line] of lines.entries()) {
     const incomplete = streaming && index === lines.length - 1;
     const trimmed = line.trim();
-    if (!trimmed || /^[-*_]{3,}$/.test(trimmed)) {
+    if (!trimmed || /^[-*_]{3,}$/.test(trimmed) || (incomplete && /^#{1,6}$/.test(trimmed))) {
       list = null;
       continue;
     }
@@ -82,7 +83,87 @@ function renderAnswer(bubble, text, streaming = false) {
   }
 }
 
+function renderIfcFiles() {
+  const panel = ui['ifc-files'];
+  panel.replaceChildren();
+  const files = current()?.ifcFiles ?? [];
+  if (!files.length) {
+    const button = node('button', 'ifc-chip', choosingIfc ? 'IFC wird gelesen …' : '+ IFC auswählen');
+    button.type = 'button';
+    button.disabled = choosingIfc || !!pending;
+    button.onclick = () => chooseIfc();
+    panel.append(button);
+    return;
+  }
+  files.forEach((file, index) => {
+    const menu = node('details', 'ifc-menu');
+    const trigger = node('summary', 'ifc-chip');
+    trigger.title = file.name + ' · ' + file.schema + ' · Nur lesend';
+    trigger.append(node('span', 'ifc-name', file.name), node('span', 'ifc-chevron', '⌄'));
+    const actions = node('div', 'ifc-actions');
+    const options = [['IFC ersetzen', () => chooseIfc(index)], ['IFC entfernen', () => setIfc(index)]];
+    if (files.length < 2) options.unshift(['Weitere IFC hinzufügen', () => chooseIfc()]);
+    for (const [label, action] of options) {
+      const button = node('button', '', label);
+      button.type = 'button';
+      button.disabled = choosingIfc || !!pending;
+      button.onclick = () => { menu.open = false; action(); };
+      actions.append(button);
+    }
+    menu.append(trigger, actions);
+    panel.append(menu);
+  });
+  if (choosingIfc) panel.append(node('span', 'ifc-progress', 'IFC wird gelesen …'));
+}
+
+function setIfc(index, file) {
+  let chat = current();
+  if (!chat) {
+    if (!file) return;
+    chat = { id: crypto.randomUUID(), title: file.name, messages: [] };
+    state.chats.unshift(chat);
+    state.current = chat.id;
+  }
+  const files = chat.ifcFiles ??= [];
+  if (file && files.some((entry, slot) => entry.path === file.path && slot !== index)) {
+    error('Diese IFC ist bereits in diesem Chat zugeordnet.');
+    return;
+  }
+  const previous = files[index];
+  if (index === undefined) {
+    if (!file || files.length >= 2) return;
+    files.push(file);
+  } else if (file) files.splice(index, 1, file);
+  else files.splice(index, 1);
+  const label = previous && file ? 'Modell gewechselt · ' + previous.name + ' → ' + file.name
+    : file ? 'Modell hinzugefügt · ' + file.name : 'Modell entfernt · ' + previous.name;
+  chat.messages.push({ role: 'event', text: label });
+  render();
+  save();
+}
+
+async function chooseIfc(index) {
+  if (choosingIfc || pending) return;
+  const chatId = state.current;
+  choosingIfc = true;
+  error();
+  renderIfcFiles();
+  try {
+    const file = await api.chooseIfc();
+    if (file && chatId === state.current && !pending) setIfc(index, file);
+  } catch (e) {
+    if (chatId === state.current) error(e.message.replace(/^Error invoking remote method '[^']+': Error: /, ''));
+  } finally {
+    choosingIfc = false;
+    renderIfcFiles();
+  }
+}
+
 function addMessage(message, offerQuickReply = false) {
+  if (message.role === 'event') {
+    ui.messages.append(node('div', 'chat-event', message.text));
+    return;
+  }
   const row = node('article', 'message ' + message.role);
   if (message.role === 'assistant') {
     const avatar = node('img', 'avatar');
@@ -103,6 +184,19 @@ function addMessage(message, offerQuickReply = false) {
     bubble.append(node('p', '', 'Die Antwort wurde am Längenlimit abgeschnitten. Frag „Bitte weiter“, um sie fortzusetzen.'));
   }
   body.append(bubble);
+  if (message.artifact) {
+    const card = node('button', 'file-card');
+    card.type = 'button';
+    card.setAttribute('aria-label', message.artifact.name + ' speichern');
+    const icon = node('span', 'file-download-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    card.append(icon, node('span', 'file-name', message.artifact.name));
+    card.onclick = async () => {
+      try { await api.saveFile(message.artifact); }
+      catch (e) { error(e.message.replace(/^Error invoking remote method '[^']+': Error: /, '')); }
+    };
+    body.append(card);
+  }
   if (offerQuickReply && message.quickReply === 'sol001-horizontal') {
     const choices = node('div', 'quick-replies');
     choices.setAttribute('role', 'group');
@@ -121,7 +215,13 @@ function addMessage(message, offerQuickReply = false) {
   row.append(body);
   ui.messages.append(row);
 }
-function render() {
+function isNearChatBottom() {
+  const { scrollHeight, scrollTop, clientHeight } = ui.messages;
+  return scrollHeight - scrollTop - clientHeight <= 8;
+}
+
+function render({ preserveScroll = false } = {}) {
+  const scrollTop = preserveScroll && !isNearChatBottom() ? ui.messages.scrollTop : null;
   ui.history.replaceChildren();
   for (const chat of state.chats) {
     const button = node('button', '', chat.title);
@@ -134,8 +234,9 @@ function render() {
   const messages = current()?.messages ?? [];
   messages.forEach((message, index) => addMessage(message, index === messages.length - 1 && !pending));
   if (pending && pending === state.current) addMessage({ role: 'assistant', streaming: true, text: partialAnswer || 'Moment, ich sammle kurz meine Gedanken …' });
+  renderIfcFiles();
   ui.send.disabled = !!pending || switchingModel;
-  ui.messages.scrollTop = ui.messages.scrollHeight;
+  ui.messages.scrollTop = scrollTop ?? ui.messages.scrollHeight;
 }
 function drawModels() {
   ui.models.replaceChildren();
@@ -219,7 +320,8 @@ ui.composer.onsubmit = async event => {
     state.chats.unshift(chat);
     state.current = chat.id;
   }
-  const history = chat.messages.slice();
+  const history = chat.messages.filter(entry => entry.role !== 'event');
+  if (!history.length) chat.title = message.slice(0, 43);
   const model = state.selected;
   const file = quickReply ? null : attachment;
   chat.messages.push({ role: 'user', text: message, file: file?.name });
@@ -232,8 +334,8 @@ ui.composer.onsubmit = async event => {
   save();
   render();
   try {
-    const result = await api.answer({ model, history, text: message, image: file?.image });
-    chat.messages.push({ role: 'assistant', text: result.answer, quickReply: result.quickReply, truncated: result.truncated });
+    const result = await api.answer({ model, history, text: message, image: file?.image, ifcFiles: chat.ifcFiles ?? [] });
+    chat.messages.push({ role: 'assistant', text: result.answer, quickReply: result.quickReply, truncated: result.truncated, artifact: result.artifact });
     save();
   } catch (e) {
     chat.messages.pop();
@@ -245,8 +347,21 @@ ui.composer.onsubmit = async event => {
       error(e.message);
     }
     save();
-  } finally { pending = null; render(); if (ui.preferences.open) drawModels(); }
+  } finally { pending = null; render({ preserveScroll: true }); if (ui.preferences.open) drawModels(); }
 };
+document.addEventListener('click', event => {
+  for (const menu of ui['ifc-files'].querySelectorAll('details[open]')) {
+    if (!menu.contains(event.target)) menu.open = false;
+  }
+});
+ui['ifc-files'].addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const menu = event.target.closest('details[open]');
+  if (menu) {
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  }
+});
 ui.question.onkeydown = event => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !ui.send.disabled) {
     event.preventDefault();
@@ -270,8 +385,10 @@ api.partial(text => {
   partialAnswer = text;
   if (pending !== state.current || !text) return;
   const bubble = ui.messages.lastElementChild?.querySelector('.bubble');
-  if (bubble) renderAnswer(bubble, text, true);
-  ui.messages.scrollTop = ui.messages.scrollHeight;
+  if (!bubble) return;
+  const followAnswer = isNearChatBottom();
+  renderAnswer(bubble, text, true);
+  if (followAnswer) ui.messages.scrollTop = ui.messages.scrollHeight;
 });
 api.progress(event => {
   ui['runtime-status'].textContent = event.total && event.completed !== undefined

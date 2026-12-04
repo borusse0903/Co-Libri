@@ -1,6 +1,6 @@
 {
   "name": "co-libri",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Lokaler Solibri-Assistent",
   "main": "app/main.cjs",
   "scripts": {
@@ -43,6 +43,14 @@
     },
     "portable": {
       "artifactName": "Co-Libri-${version}-Windows-x64.exe"
-    }
+    },
+    "asarUnpack": [
+      "app/ifc-worker.cjs",
+      "**/node_modules/web-ifc/**"
+    ]
+  },
+  "dependencies": {
+    "exceljs": "4.4.0",
+    "web-ifc": "0.0.81"
   }
 }

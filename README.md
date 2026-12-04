@@ -1,6 +1,11 @@
-# Co-Libri 0.3.1
+# Co-Libri 0.3.2
 
 Co-Libri ist ein lokaler Solibri-Bedienassistent für Windows. Die Anwendung bietet einen Chat mit lokalem Verlauf und eine Suche in der mitgelieferten Solibri-Wissensbasis für fachliche Antworten. Ein Screenshot kann als PNG, JPEG oder WebP mit der Frage übergeben werden.
+
+
+Im Chat lassen sich bis zu zwei IFC-Dateien als Modellkontext auswählen. Co-Libri liest sie lokal, zeigt die Dateinamen neben der Büroklammer und nutzt Modellinformationen für Antworten und IDS-Entwürfe. Der Auswahlpfeil öffnet die Aktionen für die jeweilige Datei.
+
+Co-Libri bietet IDS-Dateien mit einfachen Attribut- und Property-Anforderungen sowie filterbare Excel-Übersichten als anklickbare Dateikarten an. Ein Klick öffnet den Dialog zum Speichern. Modellprüfungen führst du in Solibri aus.
 
 ## Erste Verwendung
 

@@ -87,3 +87,39 @@ h2 { font-size: 15px; }
 .formatted-answer h3 { font-size: 1em; }
 .formatted-answer :is(ul, ol) { padding-left: 1.4em; }
 .formatted-answer li + li { margin-top: 3px; }
+
+#ifc-files { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ifc-menu { position: relative; min-width: 0; }
+.ifc-chip {
+  display: flex; align-items: center; gap: 8px; padding: 5px 9px;
+  max-width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px;
+  background: #f2f5fa; color: var(--navy); font-size: 12px; white-space: nowrap; cursor: pointer;
+}
+.ifc-chip::-webkit-details-marker { display: none; }
+.ifc-name { overflow: hidden; text-overflow: ellipsis; }
+.ifc-chevron { flex: none; }
+.ifc-actions {
+  position: absolute; z-index: 1; bottom: calc(100% + 6px); left: 0;
+  display: grid; width: max-content; min-width: 145px; padding: 4px;
+  background: white; border: 1px solid var(--line); border-radius: 9px;
+  box-shadow: 0 4px 12px #00203a18;
+}
+.ifc-actions button {
+  padding: 6px 9px; border: 0; border-radius: 5px; background: transparent;
+  text-align: left; font-size: 12px;
+}
+.ifc-actions button:hover, .file-card:hover { background: #f2f5fa; }
+.ifc-progress, .chat-event { color: #51617b; font-size: 12px; }
+.chat-event {
+  width: fit-content; max-width: 100%; margin: 0 auto 18px; padding: 5px 12px;
+  background: white; border: 1px solid var(--line); border-radius: 14px; overflow-wrap: anywhere;
+}
+.file-card {
+  display: flex; align-items: center; gap: 10px; max-width: 100%; margin-top: 10px;
+  padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px;
+  background: white; color: var(--window-bar); font-size: 13px; font-weight: 600; text-align: left;
+}
+.file-name { min-width: 0; overflow-wrap: anywhere; }
+.file-download-icon {
+  width: 26px; height: 26px; flex: none; background: #e2e6ee url('assets/download.svg') center / 20px no-repeat; border-radius: 7px;
+}

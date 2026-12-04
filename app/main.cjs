@@ -1,9 +1,12 @@
 const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const fs = require('node:fs/promises');
+const { randomUUID } = require('node:crypto');
 const path = require('node:path');
 const runtime = require('./runtime.cjs');
 const { loadKnowledge } = require('./knowledge.cjs');
 const { buildChatContext } = require('./chat-context.cjs');
+const { readModel, modelExcerpt } = require('./ifc-context.cjs');
+const { requestedFormat, buildFile } = require('./chat-files.cjs');
 
 const icon = path.join(__dirname, 'assets', 'co-libri.ico');
 let window;
@@ -89,7 +92,37 @@ ipcMain.handle('chat:attach', async () => {
   if ((await fs.stat(file)).size > 8 * 1024 * 1024) throw new Error('Bitte wähle ein Bild bis 8 MB.');
   return { name: path.basename(file), image: (await fs.readFile(file)).toString('base64') };
 });
-ipcMain.handle('chat:answer', async (event, { model, history, text, image }) => {
+ipcMain.handle('ifc:choose', async () => {
+  const selected = await dialog.showOpenDialog(window, {
+    properties: ['openFile'], filters: [{ name: 'IFC-Modelle', extensions: ['ifc'] }]
+  });
+  if (selected.canceled) return null;
+  const file = selected.filePaths[0];
+  const model = await readModel(file);
+  return { path: file, name: path.basename(file), schema: model.schema };
+});
+
+function artifactDirectory() {
+  return path.join(app.getPath('userData'), 'chat-files');
+}
+
+ipcMain.handle('chat:save-file', async (_, artifact) => {
+  const { id, name } = artifact;
+  if (!/^[a-f0-9-]{36}$/.test(id) || !/^[\p{L}\p{N}_-]+\.(ids|xlsx)$/u.test(name)) {
+    throw new Error('Ungültige Chatdatei.');
+  }
+  const extension = path.extname(name);
+  const buffer = await fs.readFile(path.join(artifactDirectory(), id + extension));
+  const result = await dialog.showSaveDialog(window, {
+    defaultPath: path.join(app.getPath('downloads'), name),
+    filters: [{ name: extension.slice(1).toUpperCase(), extensions: [extension.slice(1)] }]
+  });
+  if (result.canceled) return;
+  if (path.extname(result.filePath).toLowerCase() !== extension) throw new Error('Bitte behalte die Dateiendung ' + extension + ' bei.');
+  await fs.writeFile(result.filePath, buffer);
+});
+
+ipcMain.handle('chat:answer', async (event, { model, history, text, image, ifcFiles = [] }) => {
   const opener = text.trim().toLowerCase().replace(/[.!?]+$/, '');
   if (!image && !history.length && /^(?:(?:hallo|hi|hey)[, ]+)?ich habe eine frage (?:zu|über) (?:meinem|einem|den|meinen) regelsatz$/.test(opener)) {
     return { answer: 'Klar, legen wir los. Was möchtest du zu deinem Regelsatz wissen?' };
@@ -101,14 +134,44 @@ ipcMain.handle('chat:answer', async (event, { model, history, text, image }) => 
   if (!(await runtime.status())[model]?.installed) {
     throw new Error('Lade das ausgewählte Modell unter Einstellungen herunter.');
   }
-  const { messages, allowsTolerance } = buildChatContext(index, { history, text, image });
+  const files = ifcFiles.slice(0, 2);
+  const format = requestedFormat(text, history);
+  const modelQuestion = [history.filter(message => message.role === 'user').at(-1)?.text, text].filter(Boolean).join(' ');
+  const relevant = format === 'ids' || /ifc|modell|bauteil|attribut|pset|eigenschaft|klassifi|material|regelsatz|w[aä]nd|wand|öffnung/i.test(text);
+  const models = relevant ? await Promise.all(files.map(async file => {
+    try { return await readModel(file.path); }
+    catch { return null; }
+  })) : [];
+  const modelContext = models.length ? JSON.stringify(models.map((entry, i) => ({
+    file: path.basename(files[i].path),
+    ...(entry ? modelExcerpt(entry, modelQuestion) : { status: 'IFC-Datei nicht lesbar' })
+  }))) : '';
+  const { messages, allowsTolerance } = buildChatContext(index, { history, text, image, modelContext, format });
   const { text: response, truncated } = await runtime.chat(model, messages, partial => {
     if (!event.sender.isDestroyed()) event.sender.send('chat:partial', partial.split('[[')[0]);
   });
   const marker = /(?:^|\n)\[\[SOL001_HORIZONTAL\]\]\s*$/;
-  const quickReply = !truncated && allowsTolerance && marker.test(response) && response.replace(marker, '').includes('?')
+  const quickReply = !format && !truncated && allowsTolerance && marker.test(response) && response.replace(marker, '').includes('?')
     ? 'sol001-horizontal'
     : null;
-  const answer = response.replaceAll('[[SOL001_HORIZONTAL]]', '').trim();
-  return { answer, quickReply, truncated };
+  const [visible, fileData] = response.split('[[DATEI]]', 2);
+  let answer = visible.replaceAll('[[SOL001_HORIZONTAL]]', '').trim();
+  let artifact;
+  if (format && fileData && !truncated) {
+    try {
+      if (format === 'ids' && models.some(entry => !entry)) throw new Error('Eine zugeordnete IFC ist nicht lesbar.');
+      const { name, buffer } = await buildFile(format, fileData.trim(), models);
+      const id = randomUUID();
+      await fs.mkdir(artifactDirectory(), { recursive: true });
+      await fs.writeFile(path.join(artifactDirectory(), id + path.extname(name)), buffer, { flag: 'wx' });
+      artifact = { id, name };
+    } catch (error) {
+      answer = 'Ich konnte die Datei nicht erstellen. ' +
+        (error instanceof SyntaxError ? 'Die Dateiangaben waren unvollständig oder ungültig.' : error.message);
+    }
+  } else if (fileData) {
+    answer = 'Die Dateiangaben sind unvollständig. Bitte grenze den gewünschten Inhalt ein.';
+  }
+  if (!answer && artifact) answer = 'Die Datei ist fertig.';
+  return { answer, quickReply, truncated, artifact };
 });

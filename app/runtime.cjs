@@ -63,7 +63,7 @@ async function chat(id, messages, report) {
   let answer = '';
 
   async function generate(useCpu) {
-    const options = { temperature: 0.1, num_ctx: 8192, num_predict: 2000 };
+    const options = { temperature: 0.1, num_ctx: 8192, num_predict: 5000 };
     if (useCpu) options.num_gpu = 0;
     const response = await call('/api/chat', {
       model: models[id].tag, messages, stream: true, keep_alive: -1, options

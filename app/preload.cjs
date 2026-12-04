@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('colibri', {
   cancel: () => ipcRenderer.invoke('models:cancel'),
   progress: callback => ipcRenderer.on('models:progress', (_, data) => callback(data)),
   window: action => ipcRenderer.invoke('window:action', action),
+  chooseIfc: () => ipcRenderer.invoke('ifc:choose'),
+  saveFile: artifact => ipcRenderer.invoke('chat:save-file', artifact),
   attach: () => ipcRenderer.invoke('chat:attach'),
   partial: callback => ipcRenderer.on('chat:partial', (_, text) => callback(text)),
   answer: data => ipcRenderer.invoke('chat:answer', data)

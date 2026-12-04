@@ -24,7 +24,7 @@ jobs:
           npx --no-install electron-builder --win dir --x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $app = 'dist/win-unpacked'
-          foreach ($file in @('Co-Libri.exe','resources/app.asar','resources/wissen/solibri-wissensindex.json')) {
+          foreach ($file in @('Co-Libri.exe','resources/app.asar','resources/wissen/solibri-wissensindex.json','resources/app.asar.unpacked/app/ifc-worker.cjs','resources/app.asar.unpacked/node_modules/web-ifc/web-ifc-node.wasm')) {
             if (!(Test-Path "$app/$file")) { throw "Missing $file" }
           }
           $name = "Co-Libri-$version-Windows-x64.zip"
