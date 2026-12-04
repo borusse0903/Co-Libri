@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const stopWords = new Set('aber auch eine einen einer eines einem habe hast kann kannte können konnte muss soll dass diese dieser dieses damit dabei dann dort hier oder und nur bleibt welche welcher welches zwischen für über unter aus wird werden sind steht sich kann bei vom zum zur noch wie ich was wo wann'.split(' '));
+const stopWords = new Set('aber auch eine einen einer eines einem habe hast kann kannte können konnte muss soll dass diese dieser dieses damit dabei dann dort hier oder und nur bleibt welche welcher welches zwischen für über unter aus wird werden sind steht sich kann bei vom zum zur noch wie ich was wo wann gebe jeder'.split(' '));
 
 function words(text) {
   return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(word =>
@@ -44,7 +44,10 @@ function loadKnowledge(root) {
 }
 
 function retrieve(index, question) {
-  const terms = [...new Set(words(question).filter(word => (word.length > 3 || /^\d{3}$/.test(word)) && !stopWords.has(word)))];
+  const aliases = /\b(?:massen|mengen|massenauswertung|mengenauswertung|ito)\b/i.test(question)
+    ? ' Mengenauswertung Massenauswertung Information Takeoff'
+    : '';
+  const terms = [...new Set(words(question + aliases).filter(word => (word.length > 3 || word === 'ito' || /^\d{3}$/.test(word)) && !stopWords.has(word)))];
   const weights = terms.map(term => {
     const frequency = index.filter(row => row.bodyWords.has(term) || row.titleWords.has(term)).length;
     return [term, Math.log(1 + index.length / (1 + frequency))];

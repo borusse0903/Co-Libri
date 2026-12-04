@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld('colibri', {
   load: () => ipcRenderer.invoke('state:load'),
   save: state => ipcRenderer.invoke('state:save', state),
   status: () => ipcRenderer.invoke('models:status'),
+  warmup: id => ipcRenderer.invoke('models:warmup', id),
   unload: id => ipcRenderer.invoke('models:unload', id),
   installRuntime: () => ipcRenderer.invoke('models:install-runtime'),
   pull: id => ipcRenderer.invoke('models:pull', id),

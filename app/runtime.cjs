@@ -55,24 +55,57 @@ async function readEvents(response, report) {
   }
   consume(buffer + decoder.decode());
 }
+const cpuModels = new Set();
+
 async function chat(id, messages, report) {
   if (!models[id]) throw new Error('Unbekanntes Modell.');
-  const response = await call('/api/chat', {
-    model: models[id].tag, messages, stream: true, keep_alive: -1,
-    options: { temperature: 0.1, num_ctx: 8192, num_predict: 450 }
-  }, AbortSignal.timeout(600000));
+  const signal = AbortSignal.timeout(600000);
   let answer = '';
-  let finished = false;
-  await readEvents(response, event => {
-    finished ||= event.done === true;
-    if (event.message?.content) {
-      answer += event.message.content;
-      report(answer);
+
+  async function generate(useCpu) {
+    const options = { temperature: 0.1, num_ctx: 8192, num_predict: 2000 };
+    if (useCpu) options.num_gpu = 0;
+    const response = await call('/api/chat', {
+      model: models[id].tag, messages, stream: true, keep_alive: -1, options
+    }, signal);
+    let completion;
+    await readEvents(response, event => {
+      if (event.done === true) completion = event;
+      if (event.message?.content) {
+        answer += event.message.content;
+        report(answer);
+      }
+    });
+    if (!completion || !answer.trim()) throw new Error('Das Modell hat keine vollständige Antwort geliefert.');
+    return { text: answer.trim(), truncated: completion.done_reason === 'length' };
+  }
+
+  try {
+    return await generate(cpuModels.has(id));
+  } catch (error) {
+    if (!/CUDA error/i.test(error.message)) throw error;
+    if (!cpuModels.has(id) && !answer && !signal.aborted) {
+      try {
+        const result = await generate(true);
+        cpuModels.add(id);
+        return result;
+      } catch (cpuError) {
+        throw new Error('Ollama konnte das Modell nach einem CUDA-Fehler auch im CPU-Modus nicht ausführen. Bitte starte Ollama neu und versuche es erneut.', { cause: cpuError });
+      }
     }
-  });
-  if (!finished || !answer.trim()) throw new Error('Das Modell hat keine vollständige Antwort geliefert.');
-  return answer.trim();
+    throw new Error('Ollama hat die Antwort wegen eines CUDA-Fehlers abgebrochen. Bitte versuche es erneut.', { cause: error });
+  }
 }
+async function warmup(id) {
+  if (!(await status())[id]?.installed) return;
+  const response = await call('/api/chat', {
+    model: models[id].tag, messages: [], stream: false, keep_alive: -1,
+    options: { num_ctx: 8192 }
+  }, AbortSignal.timeout(600000));
+  const result = await response.json();
+  if (result.error) throw new Error(result.error);
+}
+
 async function unload(id) {
   if (!models[id]) throw new Error('Unbekanntes Modell.');
   const model = models[id].tag;
@@ -87,5 +120,6 @@ async function unload(id) {
   if (running.models.some(item => item.name === model || item.model === model)) {
     await (await call('/api/chat', { model, messages: [], keep_alive: 0, stream: false }, AbortSignal.timeout(30000))).json();
   }
+  cpuModels.delete(id);
 }
-module.exports = { models, status, pull, chat, unload };
+module.exports = { models, status, pull, chat, warmup, unload };

@@ -29,14 +29,23 @@ function setAttachment(value) {
   ui.attachment.hidden = !value;
   ui.attachment.textContent = value ? value.name + ' ×' : '';
 }
-function renderAnswer(bubble, text) {
-  function inline(element, value) {
-    for (const part of value.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)) {
-      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-        element.append(node('strong', '', part.slice(2, -2)));
+function renderAnswer(bubble, text, streaming = false) {
+  function inline(element, value, incomplete) {
+    const parts = value.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+    for (const [index, part] of parts.entries()) {
+      if (index % 2) {
+        if (part.startsWith('**')) element.append(node('strong', '', part.slice(2, -2)));
+        else element.append(part.slice(1, -1));
+      } else if (incomplete && index === parts.length - 1) {
+        const openBold = /\*\*([^*]*)\*?$/.exec(part);
+        if (openBold) {
+          element.append(part.slice(0, openBold.index));
+          if (openBold[1]) element.append(node('strong', '', openBold[1]));
+        } else {
+          element.append(part.replace(/`([^`]*)$|\*$/, '$1'));
+        }
       } else {
-        element.append(part.startsWith('`') && part.endsWith('`') && part.length > 2
-          ? part.slice(1, -1) : part);
+        element.append(part);
       }
     }
   }
@@ -44,7 +53,9 @@ function renderAnswer(bubble, text) {
   bubble.replaceChildren();
   bubble.classList.add('formatted-answer');
   let list;
-  for (const line of text.split(/\r?\n/)) {
+  const lines = text.split(/\r?\n/);
+  for (const [index, line] of lines.entries()) {
+    const incomplete = streaming && index === lines.length - 1;
     const trimmed = line.trim();
     if (!trimmed || /^[-*_]{3,}$/.test(trimmed)) {
       list = null;
@@ -59,13 +70,13 @@ function renderAnswer(bubble, text) {
         bubble.append(list);
       }
       const entry = node('li');
-      inline(entry, item[2]);
+      inline(entry, item[2], incomplete);
       list.append(entry);
     } else {
       list = null;
       const heading = /^#{1,6}\s+(.+)$/.exec(trimmed);
       const paragraph = node(heading ? 'h3' : 'p');
-      inline(paragraph, heading ? heading[1] : trimmed.replace(/^>\s*/, ''));
+      inline(paragraph, heading ? heading[1] : trimmed.replace(/^>\s*/, ''), incomplete);
       bubble.append(paragraph);
     }
   }
@@ -86,8 +97,11 @@ function addMessage(message, offerQuickReply = false) {
       message.citations.some(citation => citation.number === Number(number)) ? '' : reference)
     : message.text;
   const bubble = node('div', 'bubble');
-  if (message.role === 'assistant') renderAnswer(bubble, text);
+  if (message.role === 'assistant') renderAnswer(bubble, text, message.streaming || message.truncated);
   else bubble.textContent = text + (message.file ? '\n📎 ' + message.file : '');
+  if (message.truncated) {
+    bubble.append(node('p', '', 'Die Antwort wurde am Längenlimit abgeschnitten. Frag „Bitte weiter“, um sie fortzusetzen.'));
+  }
   body.append(bubble);
   if (offerQuickReply && message.quickReply === 'sol001-horizontal') {
     const choices = node('div', 'quick-replies');
@@ -119,7 +133,7 @@ function render() {
   addMessage({ role: 'assistant', text: 'Hallo! Bereit für ein bisschen Ordnung in deinem BIM-Modell? Was möchtest du heute überprüfen?' });
   const messages = current()?.messages ?? [];
   messages.forEach((message, index) => addMessage(message, index === messages.length - 1 && !pending));
-  if (pending && pending === state.current) addMessage({ role: 'assistant', text: partialAnswer || 'Ich suche in der Solibri-Wissensbasis und formuliere die Antwort …' });
+  if (pending && pending === state.current) addMessage({ role: 'assistant', streaming: true, text: partialAnswer || 'Moment, ich sammle kurz meine Gedanken …' });
   ui.send.disabled = !!pending || switchingModel;
   ui.messages.scrollTop = ui.messages.scrollHeight;
 }
@@ -219,7 +233,7 @@ ui.composer.onsubmit = async event => {
   render();
   try {
     const result = await api.answer({ model, history, text: message, image: file?.image });
-    chat.messages.push({ role: 'assistant', text: result.answer, quickReply: result.quickReply });
+    chat.messages.push({ role: 'assistant', text: result.answer, quickReply: result.quickReply, truncated: result.truncated });
     save();
   } catch (e) {
     chat.messages.pop();
@@ -256,7 +270,7 @@ api.partial(text => {
   partialAnswer = text;
   if (pending !== state.current || !text) return;
   const bubble = ui.messages.lastElementChild?.querySelector('.bubble');
-  if (bubble) renderAnswer(bubble, text);
+  if (bubble) renderAnswer(bubble, text, true);
   ui.messages.scrollTop = ui.messages.scrollHeight;
 });
 api.progress(event => {
@@ -264,4 +278,12 @@ api.progress(event => {
     ? 'Download läuft · ' + Math.floor(event.completed / event.total * 100) + ' %'
     : 'Modell wird vorbereitet …';
 });
-api.load().then(saved => { if (saved) state = saved; render(); }).catch(e => { render(); error(e.message); });
+api.load().then(saved => {
+  if (saved) state = saved;
+  render();
+  return api.warmup(state.selected).then(status => {
+    if (status === 'ollama-unavailable' && !pending) {
+      error('Ich erreiche Ollama gerade nicht. Starte Ollama oder installiere es über die Einstellungen, falls es noch fehlt.');
+    }
+  });
+}).catch(e => { render(); error(e.message); });
