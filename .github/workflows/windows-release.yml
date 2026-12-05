@@ -20,8 +20,6 @@ jobs:
        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     runs-on: windows-latest
     timeout-minutes: 20
-    env:
-      CO_LIBRI_WINDOWS_MANIFEST: ${{ runner.temp }}/colibri-windows-pack.json
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,6 +40,8 @@ jobs:
       - run: npm ci
       - name: Build and verify Windows x64 staging directory
         run: |
+          $env:CO_LIBRI_WINDOWS_MANIFEST = Join-Path $env:RUNNER_TEMP 'colibri-windows-pack.json'
+          "CO_LIBRI_WINDOWS_MANIFEST=$env:CO_LIBRI_WINDOWS_MANIFEST" >> $env:GITHUB_ENV
           npx --no-install electron-builder --win dir --x64 "-c.afterPack=./tools/windows/pack-manifest.cjs"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $staging = Get-Content -LiteralPath $env:CO_LIBRI_WINDOWS_MANIFEST -Raw | ConvertFrom-Json
