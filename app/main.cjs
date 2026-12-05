@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const { randomUUID } = require('node:crypto');
 const path = require('node:path');
 const runtime = require('./runtime.cjs');
+const chatExchange = require('./chat-exchange.cjs');
 const { loadKnowledge } = require('./knowledge.cjs');
 const { buildChatContext } = require('./chat-context.cjs');
 const { readModel, modelExcerpt } = require('./ifc-context.cjs');
@@ -14,6 +15,7 @@ let index;
 let storage;
 let activePull;
 const warmingModels = new Map();
+const activeAnswers = new Map();
 let writeQueue = Promise.resolve();
 async function save(state) {
   const snapshot = JSON.stringify(state);
@@ -33,7 +35,7 @@ app.whenReady().then(() => {
   storage = path.join(app.getPath('userData'), 'chats.json');
   index = loadKnowledge(app.isPackaged ? path.join(process.resourcesPath, 'wissen') : path.join(__dirname, '..', 'docs'));
   window = new BrowserWindow({
-    width: 1040, height: 680, minWidth: 620, minHeight: 480,
+    width: 1224, height: 800, minWidth: 620, minHeight: 480,
     title: 'Co-Libri', backgroundColor: '#f5f5f6', icon, frame: false,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true }
   });
@@ -83,8 +85,54 @@ ipcMain.handle('window:action', (_, action) => {
   if (action === 'maximize') window.isMaximized() ? window.unmaximize() : window.maximize();
   if (action === 'close') window.close();
 });
-ipcMain.handle('chat:attach', async () => {
+async function existingDirectory(directory) {
+  if (typeof directory !== 'string' || !path.isAbsolute(directory)) return;
+  const stat = await fs.stat(directory).catch(() => null);
+  if (stat?.isDirectory()) return directory;
+}
+
+const chatExtension = '.colibri-chat';
+const chatFilters = [{ name: 'Co-Libri-Chats', extensions: ['colibri-chat'] }];
+const maxChatExportBytes = 32 * 1024 * 1024;
+
+ipcMain.handle('chats:export', async (_, chats, directory, scope) => {
+  const content = chatExchange.encode(chats);
+  if (Buffer.byteLength(content) > maxChatExportBytes) throw new Error('Der Chatexport ist größer als 32 MB.');
+  const name = scope === 'all' ? 'Co-Libri-Chatverlauf' : 'Co-Libri-Aktiver-Chat';
+  const result = await dialog.showSaveDialog(window, {
+    defaultPath: path.join(await existingDirectory(directory) ?? app.getPath('downloads'), name + chatExtension),
+    filters: chatFilters
+  });
+  if (result.canceled) return false;
+  if (path.extname(result.filePath).toLowerCase() !== chatExtension) throw new Error('Bitte behalte die Endung ' + chatExtension + ' bei.');
+  await fs.writeFile(result.filePath, content, 'utf8');
+  return true;
+});
+
+ipcMain.handle('chats:import', async (_, directory) => {
+  const result = await dialog.showOpenDialog(window, {
+    defaultPath: await existingDirectory(directory),
+    properties: ['openFile'], filters: chatFilters
+  });
+  if (result.canceled) return null;
+  const file = result.filePaths[0];
+  const stat = await fs.stat(file);
+  if (!stat.isFile() || stat.size > maxChatExportBytes) throw new Error('Bitte wähle einen Co-Libri-Chatexport bis 32 MB.');
+  return chatExchange.decode(await fs.readFile(file, 'utf8'));
+});
+
+ipcMain.handle('paths:choose', async (_, directory) => {
+  const result = await dialog.showOpenDialog(window, {
+    properties: ['openDirectory'],
+    title: 'Standardordner auswählen',
+    defaultPath: await existingDirectory(directory)
+  });
+  return result.canceled ? null : result.filePaths[0];
+});
+
+ipcMain.handle('chat:attach', async (_, directory) => {
   const selected = await dialog.showOpenDialog(window, {
+    defaultPath: await existingDirectory(directory),
     properties: ['openFile'], filters: [{ name: 'Screenshots', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
   });
   if (selected.canceled) return null;
@@ -92,8 +140,9 @@ ipcMain.handle('chat:attach', async () => {
   if ((await fs.stat(file)).size > 8 * 1024 * 1024) throw new Error('Bitte wähle ein Bild bis 8 MB.');
   return { name: path.basename(file), image: (await fs.readFile(file)).toString('base64') };
 });
-ipcMain.handle('ifc:choose', async () => {
+ipcMain.handle('ifc:choose', async (_, directory) => {
   const selected = await dialog.showOpenDialog(window, {
+    defaultPath: await existingDirectory(directory),
     properties: ['openFile'], filters: [{ name: 'IFC-Modelle', extensions: ['ifc'] }]
   });
   if (selected.canceled) return null;
@@ -106,7 +155,7 @@ function artifactDirectory() {
   return path.join(app.getPath('userData'), 'chat-files');
 }
 
-ipcMain.handle('chat:save-file', async (_, artifact) => {
+ipcMain.handle('chat:save-file', async (_, artifact, directory) => {
   const { id, name } = artifact;
   if (!/^[a-f0-9-]{36}$/.test(id) || !/^[\p{L}\p{N}_-]+\.(ids|xlsx)$/u.test(name)) {
     throw new Error('Ungültige Chatdatei.');
@@ -114,7 +163,7 @@ ipcMain.handle('chat:save-file', async (_, artifact) => {
   const extension = path.extname(name);
   const buffer = await fs.readFile(path.join(artifactDirectory(), id + extension));
   const result = await dialog.showSaveDialog(window, {
-    defaultPath: path.join(app.getPath('downloads'), name),
+    defaultPath: path.join(await existingDirectory(directory) ?? app.getPath('downloads'), name),
     filters: [{ name: extension.slice(1).toUpperCase(), extensions: [extension.slice(1)] }]
   });
   if (result.canceled) return;
@@ -122,7 +171,33 @@ ipcMain.handle('chat:save-file', async (_, artifact) => {
   await fs.writeFile(result.filePath, buffer);
 });
 
-ipcMain.handle('chat:answer', async (event, { model, history, text, image, ifcFiles = [] }) => {
+ipcMain.handle('chat:cancel', (event, requestId) => {
+  const active = activeAnswers.get(event.sender.id);
+  if (active?.requestId === requestId) active.controller.abort();
+});
+
+ipcMain.handle('chat:answer', async (event, request) => {
+  const sender = event.sender;
+  const senderId = sender.id;
+  if (activeAnswers.has(senderId)) throw new Error('Eine Antwort wird bereits geschrieben.');
+  const controller = new AbortController();
+  const { signal } = controller;
+  const abort = () => controller.abort();
+  let resolveAbort;
+  const canceled = new Promise(resolve => { resolveAbort = () => resolve({ canceled: true }); });
+  signal.addEventListener('abort', resolveAbort, { once: true });
+  sender.once('destroyed', abort);
+  activeAnswers.set(senderId, { controller, requestId: request.requestId });
+  try {
+    return await Promise.race([answerChat(event, request, signal), canceled]);
+  } finally {
+    activeAnswers.delete(senderId);
+    signal.removeEventListener('abort', resolveAbort);
+    sender.removeListener('destroyed', abort);
+  }
+});
+
+async function answerChat(event, { requestId, model, history, text, image, ifcFiles = [] }, signal) {
   const opener = text.trim().toLowerCase().replace(/[.!?]+$/, '');
   if (!image && !history.length && /^(?:(?:hallo|hi|hey)[, ]+)?ich habe eine frage (?:zu|über) (?:meinem|einem|den|meinen) regelsatz$/.test(opener)) {
     return { answer: 'Klar, legen wir los. Was möchtest du zu deinem Regelsatz wissen?' };
@@ -131,6 +206,7 @@ ipcMain.handle('chat:answer', async (event, { model, history, text, image, ifcFi
     return { answer: 'Hallo! Wobei kann ich dir in Solibri helfen?' };
   }
   await warmingModels.get(model);
+  signal.throwIfAborted();
   if (!(await runtime.status())[model]?.installed) {
     throw new Error('Lade das ausgewählte Modell unter Einstellungen herunter.');
   }
@@ -146,10 +222,12 @@ ipcMain.handle('chat:answer', async (event, { model, history, text, image, ifcFi
     file: path.basename(files[i].path),
     ...(entry ? modelExcerpt(entry, modelQuestion) : { status: 'IFC-Datei nicht lesbar' })
   }))) : '';
+  signal.throwIfAborted();
   const { messages, allowsTolerance } = buildChatContext(index, { history, text, image, modelContext, format });
   const { text: response, truncated } = await runtime.chat(model, messages, partial => {
-    if (!event.sender.isDestroyed()) event.sender.send('chat:partial', partial.split('[[')[0]);
-  });
+    if (!signal.aborted && !event.sender.isDestroyed()) event.sender.send('chat:partial', requestId, partial.split('[[')[0]);
+  }, signal);
+  signal.throwIfAborted();
   const marker = /(?:^|\n)\[\[SOL001_HORIZONTAL\]\]\s*$/;
   const quickReply = !format && !truncated && allowsTolerance && marker.test(response) && response.replace(marker, '').includes('?')
     ? 'sol001-horizontal'
@@ -163,15 +241,22 @@ ipcMain.handle('chat:answer', async (event, { model, history, text, image, ifcFi
       const { name, buffer } = await buildFile(format, fileData.trim(), models);
       const id = randomUUID();
       await fs.mkdir(artifactDirectory(), { recursive: true });
-      await fs.writeFile(path.join(artifactDirectory(), id + path.extname(name)), buffer, { flag: 'wx' });
+      signal.throwIfAborted();
+      const output = path.join(artifactDirectory(), id + path.extname(name));
+      await fs.writeFile(output, buffer, { flag: 'wx' });
+      if (signal.aborted) {
+        await fs.unlink(output);
+        signal.throwIfAborted();
+      }
       artifact = { id, name };
     } catch (error) {
-      answer = 'Ich konnte die Datei nicht erstellen. ' +
-        (error instanceof SyntaxError ? 'Die Dateiangaben waren unvollständig oder ungültig.' : error.message);
+      signal.throwIfAborted();
+      const reason = error instanceof SyntaxError ? 'Die Dateiangaben waren unvollständig oder ungültig.' : error.message;
+      answer = [answer, 'Ich konnte die Datei nicht erstellen. ' + reason].filter(Boolean).join('\n\n');
     }
-  } else if (fileData) {
-    answer = 'Die Dateiangaben sind unvollständig. Bitte grenze den gewünschten Inhalt ein.';
+  } else if (fileData !== undefined) {
+    answer = [answer, 'Die Dateiangaben sind unvollständig. Bitte grenze den gewünschten Inhalt ein.'].filter(Boolean).join('\n\n');
   }
   if (!answer && artifact) answer = 'Die Datei ist fertig.';
   return { answer, quickReply, truncated, artifact };
-});
+}

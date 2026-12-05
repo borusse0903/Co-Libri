@@ -73,6 +73,14 @@
   },
   "documents": [
     {
+      "path": "bim-glossar.md",
+      "source_type": "bim_glossary",
+      "language": "de",
+      "retrieved": "2026-12-05",
+      "chunk_by": "heading",
+      "scope": "Belegte Standardbegriffe und separat gekennzeichnete redaktionelle Erklärungen"
+    },
+    {
       "path": "quellen/Co-Libri_Wissensbasis.md",
       "source_type": "vendor_help_center_summary",
       "language": "de",

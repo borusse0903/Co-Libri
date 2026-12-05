@@ -57,9 +57,10 @@ async function readEvents(response, report) {
 }
 const cpuModels = new Set();
 
-async function chat(id, messages, report) {
+async function chat(id, messages, report, cancellation) {
   if (!models[id]) throw new Error('Unbekanntes Modell.');
-  const signal = AbortSignal.timeout(600000);
+  const timeout = AbortSignal.timeout(600000);
+  const signal = cancellation ? AbortSignal.any([cancellation, timeout]) : timeout;
   let answer = '';
 
   async function generate(useCpu) {
@@ -83,6 +84,7 @@ async function chat(id, messages, report) {
   try {
     return await generate(cpuModels.has(id));
   } catch (error) {
+    cancellation?.throwIfAborted();
     if (!/CUDA error/i.test(error.message)) throw error;
     if (!cpuModels.has(id) && !answer && !signal.aborted) {
       try {
@@ -90,6 +92,7 @@ async function chat(id, messages, report) {
         cpuModels.add(id);
         return result;
       } catch (cpuError) {
+        cancellation?.throwIfAborted();
         throw new Error('Ollama konnte das Modell nach einem CUDA-Fehler auch im CPU-Modus nicht ausführen. Bitte starte Ollama neu und versuche es erneut.', { cause: cpuError });
       }
     }

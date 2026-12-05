@@ -6,6 +6,7 @@ const stopWords = new Set('aber auch eine einen einer eines einem habe hast kann
 function words(text) {
   return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(word =>
     word.replace(/(toleranz|klassifikation)en$/, '$1')
+        .replace(/^psets$/, 'pset')
         .replace(/(horizontal|vertikal)(e|en|er|es)$/, '$1'));
 }
 
@@ -47,14 +48,15 @@ function retrieve(index, question) {
   const aliases = /\b(?:massen|mengen|massenauswertung|mengenauswertung|ito)\b/i.test(question)
     ? ' Mengenauswertung Massenauswertung Information Takeoff'
     : '';
-  const terms = [...new Set(words(question + aliases).filter(word => (word.length > 3 || word === 'ito' || /^\d{3}$/.test(word)) && !stopWords.has(word)))];
+  const terms = [...new Set(words(question + aliases).filter(word => (word.length > 3 || /^(aia|bap|bcf|bim|cde|ids|ifc|ito|mvd|qto)$/.test(word) || /^\d{3}$/.test(word)) && !stopWords.has(word)))];
+  const definitionQuestion = /\b(?:was (?:ist|sind|bedeutet|heißt)|wofür steht|definition|definiere)\b/i.test(question);
   const weights = terms.map(term => {
     const frequency = index.filter(row => row.bodyWords.has(term) || row.titleWords.has(term)).length;
     return [term, Math.log(1 + index.length / (1 + frequency))];
   });
   return index.map(entry => ({
     entry,
-    score: (entry.meta.includes('local_observation') ? 1.15 : 1) * weights.reduce((sum, [term, weight]) => {
+    score: (definitionQuestion && entry.meta.includes('bim_glossary') ? 1.5 : entry.meta.includes('local_observation') ? 1.15 : 1) * weights.reduce((sum, [term, weight]) => {
       return sum + weight * (entry.titleWords.has(term) * 2 + entry.bodyWords.has(term));
     }, 0)
   })).filter(row => row.score > 0).sort((a, b) => b.score - a.score).slice(0, 6)

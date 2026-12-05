@@ -38,18 +38,57 @@
             <div id="ifc-files" aria-label="IFC-Modelle in diesem Chat"></div>
             <button type="button" id="attachment" hidden></button>
             <button id="send" class="send" aria-label="Nachricht senden"><img src="assets/send.png" alt=""></button>
+            <button type="button" id="stop-answer" class="send stop-answer" aria-label="Antwort abbrechen" title="Antwort abbrechen" hidden><span aria-hidden="true"></span></button>
           </div>
         </form>
       </div>
     </main>
   </div>
   <footer>Co-Libri · Dein Assistent für Solibri</footer>
+  <div id="chat-actions" class="chat-actions" popover aria-label="Chat-Aktionen">
+    <button type="button" id="chat-rename">Umbenennen</button>
+    <button type="button" id="chat-delete">Löschen</button>
+  </div>
+  <dialog id="rename-chat" aria-labelledby="rename-chat-heading">
+    <form method="dialog">
+      <h2 id="rename-chat-heading">Chat umbenennen</h2>
+      <label for="chat-title">Chatname</label>
+      <input id="chat-title" type="text" required autofocus>
+      <div class="dialog-actions">
+        <button type="button" id="chat-rename-cancel">Abbrechen</button>
+        <button value="save">Speichern</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="preferences">
     <header class="dialog-header">
-      <h1>Einstellungen</h1>
+      <div class="titlebar-brand">
+        <img src="assets/titlebar-head-yellow.png" alt="">
+        <h1>Einstellungen</h1>
+      </div>
       <button id="done" aria-label="Einstellungen schließen">×</button>
     </header>
-    <h2>Sprachmodell</h2>
+    <h2 class="settings-section-heading">Standardordner</h2>
+    <div class="folder-settings">
+      <label for="import-folder">Import</label>
+      <select id="import-folder"></select>
+      <button type="button" id="import-folder-add" aria-label="Importordner wählen">Ordner wählen …</button>
+      <label for="export-folder">Export</label>
+      <select id="export-folder"></select>
+      <button type="button" id="export-folder-add" aria-label="Exportordner wählen">Ordner wählen …</button>
+    </div>
+    <p id="folder-status" role="status" hidden></p>
+    <h2 class="settings-section-heading">Chatverlauf</h2>
+    <div class="chat-exchange">
+      <div><span>Aktiven Chat exportieren</span><small>Export des momentan ausgewählten Chats</small></div>
+      <button type="button" id="export-active-chat" aria-label="Aktiven Chat exportieren">Exportieren …</button>
+      <div><span>Gesamten Chatverlauf exportieren</span><small>Export des gesamten Chatverlaufs</small></div>
+      <button type="button" id="export-all-chats" aria-label="Gesamten Chatverlauf exportieren">Exportieren …</button>
+      <div><span>Chat importieren</span><small>Import eines Chats oder eines Chatverlaufs</small></div>
+      <button type="button" id="import-chats" aria-label="Chat importieren">Importieren …</button>
+    </div>
+    <p id="chat-exchange-status" role="status" hidden></p>
+    <h2 class="settings-section-heading">Sprachmodell</h2>
     <div id="models"></div>
     <p id="runtime-status" role="status"></p>
     <div class="dialog-actions">

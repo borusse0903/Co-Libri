@@ -6,6 +6,7 @@ let pending = null;
 let switchingModel = false;
 let choosingIfc = false;
 let partialAnswer = '';
+let answerRequestId;
 let downloading = false;
 let canceled = false;
 let modelStatus = {};
@@ -149,7 +150,7 @@ async function chooseIfc(index) {
   error();
   renderIfcFiles();
   try {
-    const file = await api.chooseIfc();
+    const file = await api.chooseIfc(state.folders?.import?.selected);
     if (file && chatId === state.current && !pending) setIfc(index, file);
   } catch (e) {
     if (chatId === state.current) error(e.message.replace(/^Error invoking remote method '[^']+': Error: /, ''));
@@ -178,8 +179,9 @@ function addMessage(message, offerQuickReply = false) {
       message.citations.some(citation => citation.number === Number(number)) ? '' : reference)
     : message.text;
   const bubble = node('div', 'bubble');
-  if (message.role === 'assistant') renderAnswer(bubble, text, message.streaming || message.truncated);
+  if (message.role === 'assistant') renderAnswer(bubble, text, message.streaming || message.truncated || message.canceled);
   else bubble.textContent = text + (message.file ? '\n📎 ' + message.file : '');
+  if (message.canceled) bubble.append(node('p', '', 'Antwort abgebrochen.'));
   if (message.truncated) {
     bubble.append(node('p', '', 'Die Antwort wurde am Längenlimit abgeschnitten. Frag „Bitte weiter“, um sie fortzusetzen.'));
   }
@@ -192,7 +194,7 @@ function addMessage(message, offerQuickReply = false) {
     icon.setAttribute('aria-hidden', 'true');
     card.append(icon, node('span', 'file-name', message.artifact.name));
     card.onclick = async () => {
-      try { await api.saveFile(message.artifact); }
+      try { await api.saveFile(message.artifact, state.folders?.export?.selected); }
       catch (e) { error(e.message.replace(/^Error invoking remote method '[^']+': Error: /, '')); }
     };
     body.append(card);
@@ -220,22 +222,131 @@ function isNearChatBottom() {
   return scrollHeight - scrollTop - clientHeight <= 8;
 }
 
-function render({ preserveScroll = false } = {}) {
-  const scrollTop = preserveScroll && !isNearChatBottom() ? ui.messages.scrollTop : null;
+let draggedChat;
+let chatActionId;
+let renameChatId;
+const chatActions = ui['chat-actions'];
+const renameDialog = ui['rename-chat'];
+
+function clearDropMarkers() {
+  for (const row of ui.history.querySelectorAll('[data-drop]')) delete row.dataset.drop;
+}
+
+function renderHistory() {
+  const scrollTop = ui.history.scrollTop;
+  chatActions.hidePopover();
   ui.history.replaceChildren();
   for (const chat of state.chats) {
-    const button = node('button', '', chat.title);
+    const row = node('div', 'history-row');
+    const button = node('button', 'history-title', chat.title);
+    const actions = node('button', 'history-more', '⋯');
+    button.title = chat.title;
     button.setAttribute('aria-current', String(chat.id === state.current));
     button.onclick = () => { state.current = chat.id; setAttachment(null); error(); render(); save(); };
-    ui.history.append(button);
+    actions.setAttribute('aria-label', 'Aktionen für ' + chat.title);
+    actions.setAttribute('aria-controls', chatActions.id);
+    actions.setAttribute('popovertarget', chatActions.id);
+    actions.onclick = () => {
+      chatActionId = chat.id;
+      ui['chat-delete'].disabled = pending === chat.id;
+      const rect = actions.getBoundingClientRect();
+      chatActions.style.left = rect.right + 'px';
+      chatActions.style.top = Math.min(rect.top, window.innerHeight - 92) + 'px';
+    };
+
+    row.draggable = true;
+    row.ondragstart = event => {
+      draggedChat = chat.id;
+      event.dataTransfer.setData('text/plain', chat.id);
+      event.dataTransfer.effectAllowed = 'move';
+      chatActions.hidePopover();
+      row.classList.add('is-dragging');
+    };
+    row.ondragover = event => {
+      if (!draggedChat || draggedChat === chat.id) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      const rect = row.getBoundingClientRect();
+      row.dataset.drop = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    };
+    row.ondragleave = event => {
+      if (!(event.relatedTarget instanceof Node) || !row.contains(event.relatedTarget)) delete row.dataset.drop;
+    };
+    row.ondrop = event => {
+      if (!draggedChat || draggedChat === chat.id) return;
+      event.preventDefault();
+      const source = state.chats.findIndex(entry => entry.id === draggedChat);
+      const after = row.dataset.drop === 'after';
+      if (source < 0) return;
+      const [moved] = state.chats.splice(source, 1);
+      state.chats.splice(state.chats.indexOf(chat) + Number(after), 0, moved);
+      draggedChat = undefined;
+      renderHistory();
+      save();
+    };
+    row.ondragend = () => {
+      draggedChat = undefined;
+      row.classList.remove('is-dragging');
+      clearDropMarkers();
+    };
+    row.append(button, actions);
+    ui.history.append(row);
   }
+  ui.history.scrollTop = scrollTop;
+}
+
+ui['chat-rename'].onclick = () => {
+  const chat = state.chats.find(entry => entry.id === chatActionId);
+  if (!chat) return;
+  chatActions.hidePopover();
+  renameChatId = chat.id;
+  renameDialog.returnValue = '';
+  ui['chat-title'].value = chat.title;
+  renameDialog.showModal();
+  ui['chat-title'].select();
+};
+
+ui['chat-rename-cancel'].onclick = () => renameDialog.close();
+
+renameDialog.addEventListener('close', () => {
+  const title = ui['chat-title'].value.trim();
+  const chat = state.chats.find(entry => entry.id === renameChatId);
+  if (renameDialog.returnValue !== 'save' || !chat || !title) return;
+  chat.title = title;
+  chat.customTitle = true;
+  renderHistory();
+  save();
+});
+
+ui['chat-delete'].onclick = () => {
+  const chat = state.chats.find(entry => entry.id === chatActionId);
+  chatActions.hidePopover();
+  if (!chat || pending === chat.id || !window.confirm('Chat „' + chat.title + '“ löschen?')) return;
+  state.chats.splice(state.chats.indexOf(chat), 1);
+  if (state.current === chat.id) {
+    state.current = null;
+    ui.question.value = '';
+    setAttachment(null);
+    error();
+    render();
+  } else renderHistory();
+  save();
+};
+
+function render({ preserveScroll = false } = {}) {
+  const scrollTop = preserveScroll && !isNearChatBottom() ? ui.messages.scrollTop : null;
+  renderHistory();
   ui.messages.replaceChildren();
   addMessage({ role: 'assistant', text: 'Hallo! Bereit für ein bisschen Ordnung in deinem BIM-Modell? Was möchtest du heute überprüfen?' });
   const messages = current()?.messages ?? [];
   messages.forEach((message, index) => addMessage(message, index === messages.length - 1 && !pending));
   if (pending && pending === state.current) addMessage({ role: 'assistant', streaming: true, text: partialAnswer || 'Moment, ich sammle kurz meine Gedanken …' });
   renderIfcFiles();
+  ui.send.hidden = !!pending;
+  ui['stop-answer'].hidden = !pending;
+  ui['stop-answer'].disabled = false;
   ui.send.disabled = !!pending || switchingModel;
+  renderChatExchange();
   ui.messages.scrollTop = scrollTop ?? ui.messages.scrollHeight;
 }
 function drawModels() {
@@ -321,7 +432,7 @@ ui.composer.onsubmit = async event => {
     state.current = chat.id;
   }
   const history = chat.messages.filter(entry => entry.role !== 'event');
-  if (!history.length) chat.title = message.slice(0, 43);
+  if (!history.length && !chat.customTitle) chat.title = message.slice(0, 43);
   const model = state.selected;
   const file = quickReply ? null : attachment;
   chat.messages.push({ role: 'user', text: message, file: file?.name });
@@ -331,10 +442,21 @@ ui.composer.onsubmit = async event => {
   }
   partialAnswer = '';
   pending = chat.id;
+  answerRequestId = crypto.randomUUID();
   save();
   render();
   try {
-    const result = await api.answer({ model, history, text: message, image: file?.image, ifcFiles: chat.ifcFiles ?? [] });
+    const result = await api.answer({ requestId: answerRequestId, model, history, text: message, image: file?.image, ifcFiles: chat.ifcFiles ?? [] });
+    if (result.canceled) {
+      chat.messages.push({ role: 'assistant', text: partialAnswer, canceled: true });
+      if (state.current === chat.id && !quickReply && !ui.question.value && !attachment) {
+        ui.question.value = text;
+        setAttachment(file);
+        ui.question.focus();
+      }
+      save();
+      return;
+    }
     chat.messages.push({ role: 'assistant', text: result.answer, quickReply: result.quickReply, truncated: result.truncated, artifact: result.artifact });
     save();
   } catch (e) {
@@ -347,7 +469,7 @@ ui.composer.onsubmit = async event => {
       error(e.message);
     }
     save();
-  } finally { pending = null; render({ preserveScroll: true }); if (ui.preferences.open) drawModels(); }
+  } finally { pending = null; answerRequestId = undefined; render({ preserveScroll: true }); if (ui.preferences.open) drawModels(); }
 };
 document.addEventListener('click', event => {
   for (const menu of ui['ifc-files'].querySelectorAll('details[open]')) {
@@ -362,6 +484,18 @@ ui['ifc-files'].addEventListener('keydown', event => {
     menu.querySelector('summary').focus();
   }
 });
+ui['stop-answer'].onclick = async () => {
+  const requestId = answerRequestId;
+  if (!requestId) return;
+  ui['stop-answer'].disabled = true;
+  try { await api.stopAnswer(requestId); }
+  catch (e) {
+    if (requestId === answerRequestId) {
+      ui['stop-answer'].disabled = false;
+      error(e.message);
+    }
+  }
+};
 ui.question.onkeydown = event => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !ui.send.disabled) {
     event.preventDefault();
@@ -369,19 +503,154 @@ ui.question.onkeydown = event => {
   }
 };
 ui.new.onclick = () => { state.current = null; ui.question.value = ''; setAttachment(null); error(); render(); save(); ui.question.focus(); };
-ui.settings.onclick = () => { ui.preferences.showModal(); refresh(); };
+function folderLabel(folder) {
+  const root = folder.match(/^(?:[a-z]:[\\/]|\\\\|\/)/i)?.[0] ?? '';
+  const characters = Array.from(folder);
+  if (characters.length <= root.length + 3 + 50) return folder;
+  return root + '...' + characters.slice(-50).join('');
+}
+
+function renderFolders() {
+  for (const kind of ['import', 'export']) {
+    const select = ui[kind + '-folder'];
+    const settings = state.folders?.[kind];
+    const fallback = new Option(kind === 'export' ? 'Downloads (Standard)' : 'Systemstandard', '');
+    const folders = (settings?.recent ?? []).toSorted((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }));
+    select.replaceChildren(fallback, ...folders.map(folder => {
+      const option = new Option(folderLabel(folder), folder);
+      option.title = folder;
+      return option;
+    }));
+    select.value = settings?.selected ?? '';
+    select.title = select.value;
+  }
+}
+
+function folderSettings(kind) {
+  state.folders ??= {};
+  return state.folders[kind] ??= { selected: '', recent: [] };
+}
+
+for (const kind of ['import', 'export']) {
+  const select = ui[kind + '-folder'];
+  const browse = ui[kind + '-folder-add'];
+  select.onchange = () => {
+    folderSettings(kind).selected = select.value;
+    select.title = select.value;
+    save();
+  };
+  browse.onclick = async () => {
+    browse.disabled = true;
+    const status = ui['folder-status'];
+    status.hidden = true;
+    try {
+      const folder = await api.chooseDirectory(select.value);
+      if (!folder) return;
+      const settings = folderSettings(kind);
+      if (!settings.recent.includes(folder)) settings.recent.unshift(folder);
+      settings.selected = folder;
+      renderFolders();
+      save();
+    } catch (e) {
+      status.textContent = e.message;
+      status.hidden = false;
+    } finally { browse.disabled = false; }
+  };
+}
+
+let exchangingChats = false;
+
+function renderChatExchange() {
+  ui['export-active-chat'].disabled = exchangingChats || !current() || pending === state.current && !!pending;
+  ui['export-all-chats'].disabled = exchangingChats || !state.chats.length || !!pending;
+  ui['import-chats'].disabled = exchangingChats;
+}
+
+function chatSignature(chat) {
+  return JSON.stringify([
+    chat.title, chat.customTitle === true,
+    chat.messages.map(message => [
+      message.role, message.text, message.file?.split(/[\\/]/).at(-1) ?? null,
+      message.truncated === true, message.canceled === true
+    ])
+  ]);
+}
+
+function mergeImportedChats(imported) {
+  const signatures = new Set(state.chats.map(chatSignature));
+  const ids = new Set(state.chats.map(chat => chat.id));
+  const added = [];
+  for (const chat of imported) {
+    const signature = chatSignature(chat);
+    if (signatures.has(signature)) continue;
+    signatures.add(signature);
+    const id = ids.has(chat.id) ? crypto.randomUUID() : chat.id;
+    ids.add(id);
+    added.push({ ...chat, id });
+  }
+  state.chats.unshift(...added);
+  return added.length;
+}
+
+async function exchangeChats(action) {
+  if (exchangingChats) return;
+  const status = ui['chat-exchange-status'];
+  exchangingChats = true;
+  status.hidden = true;
+  renderChatExchange();
+  try {
+    let report;
+    if (action === 'import') {
+      const chats = await api.importChats(state.folders?.import?.selected);
+      if (!chats) return;
+      const count = mergeImportedChats(chats);
+      if (count) {
+        renderHistory();
+        await api.save(state);
+      }
+      report = count + ' importiert, ' + (chats.length - count) + ' bereits vorhanden.';
+    } else {
+      const chat = current();
+      const chats = action === 'active' ? chat && [chat] : state.chats;
+      if (!chats?.length) return;
+      const saved = await api.exportChats(chats, state.folders?.export?.selected, action);
+      if (!saved) return;
+      report = chats.length === 1 ? 'Ein Chat wurde exportiert.' : chats.length + ' Chats wurden exportiert.';
+    }
+    status.textContent = report;
+    status.hidden = false;
+  } catch (e) {
+    status.textContent = e.message.replace(/^Error invoking remote method '[^']+': Error: /, '');
+    status.hidden = false;
+  } finally {
+    exchangingChats = false;
+    renderChatExchange();
+  }
+}
+
+ui['export-active-chat'].onclick = () => exchangeChats('active');
+ui['export-all-chats'].onclick = () => exchangeChats('all');
+ui['import-chats'].onclick = () => exchangeChats('import');
+
+ui.settings.onclick = () => {
+  renderFolders();
+  renderChatExchange();
+  ui['chat-exchange-status'].hidden = true;
+  ui.preferences.showModal();
+  refresh();
+};
 ui.done.onclick = () => ui.preferences.close();
 ui.refresh.onclick = () => refresh();
 ui.install.onclick = () => api.installRuntime();
 ui.cancel.onclick = () => { canceled = true; api.cancel(); };
 ui.attachment.onclick = () => setAttachment(null);
 ui.attach.onclick = async () => {
-  try { const file = await api.attach(); if (file) setAttachment(file); }
+  try { const file = await api.attach(state.folders?.import?.selected); if (file) setAttachment(file); }
   catch (e) { error(e.message); }
 };
 for (const button of document.querySelectorAll('[data-window]')) button.onclick = () => api.window(button.dataset.window);
-api.partial(text => {
-  if (!pending) return;
+api.partial((requestId, text) => {
+  if (!pending || requestId !== answerRequestId) return;
   partialAnswer = text;
   if (pending !== state.current || !text) return;
   const bubble = ui.messages.lastElementChild?.querySelector('.bubble');

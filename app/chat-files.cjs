@@ -2,7 +2,7 @@ const Excel = require('exceljs');
 
 const specifications = {
   ids: 'Eine IDS ist möglich für IFC-Klassen mit Anforderungen an Attribute und Properties (Vorhandensein oder exakter Text-/Booleanwert). Verwende am Ende [[DATEI]] auf eigener Zeile, danach reines JSON: {"kind":"ids","title":"…","version":"IFC4","rules":[{"name":"…","entity":"IFCWALL","requirements":[{"kind":"property","set":"Pset_WallCommon","name":"LoadBearing"},{"kind":"attribute","name":"Name","value":"Beispiel"}]}]}. Erlaubte IFC-Versionen: IFC2X3, IFC4, IFC4X3_ADD2. Ermittle die Version aus dem gewählten Modell oder frage nach. value nur bei einer expliziten Anforderung, nie aus einem beobachteten Beispiel ableiten. Frage nach, wenn eine erforderliche Zuordnung unklar ist. Unterstützt sind keine geometrischen Prüfungen, numerischen Grenzwerte oder komplexen Filter. Erkläre Grenzen, statt eine Anforderung wegzulassen.',
-  xlsx: 'Gib eine filterbare Excel-Tabelle aus. Verwende am Ende [[DATEI]] auf eigener Zeile, danach reines JSON: {"kind":"xlsx","title":"…","columns":["Bauteilgruppe","IFC-Klasse","Klassifizierungsname","Bedingung","Eigenschaft oder Materialzuordnung","Verwendung im Regelsatz","Prüfstatus"],"rows":[["…"]],"projectMappings":[["…"]]}. projectMappings ist optional und verwendet dieselben Spalten. Eine Zeile je Regel. Markiere unbestätigte Zuordnungen als „Im IFC-Modell prüfen“. Fasse den Inhalt vorher kurz zusammen.'
+  xlsx: 'Gib eine filterbare Excel-Tabelle aus. Verwende am Ende [[DATEI]] auf eigener Zeile, danach reines JSON: {"kind":"xlsx","title":"…","columns":["Bauteilgruppe","IFC-Klasse","Klassifizierungsname","Bedingung","Eigenschaft oder Materialzuordnung","Verwendung im Regelsatz","Prüfstatus"],"rows":[["…"]],"projectMappings":[["…"]]}. projectMappings ist optional und verwendet dieselben Spalten. Eine Zeile je Regel. Markiere unbestätigte Zuordnungen als „Im IFC-Modell prüfen“. Gib vor der Markierung eine kurze, eigenständig verständliche Übersicht mit den wichtigsten Klassifikationsgruppen. Gib das JSON ohne Markdown-Codeblock aus.'
 };
 
 function requestedFormat(text, history) {
@@ -74,7 +74,9 @@ async function workbookDocument(data) {
 }
 
 async function buildFile(format, json, models = []) {
-  const data = JSON.parse(json);
+  const payload = json.trim();
+  const fenced = /^`{3}(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*`{3}$/i.exec(payload);
+  const data = JSON.parse(fenced?.[1] ?? payload);
   if (!data || data.kind !== format) throw new Error('Unerwartetes Dateiformat.');
   const title = string(data.title, 120);
   const stem = title.normalize('NFKC').replace(/[^\p{L}\p{N}_-]+/gu, '_').replace(/^_+|_+$/g, '') || 'Co-Libri';
