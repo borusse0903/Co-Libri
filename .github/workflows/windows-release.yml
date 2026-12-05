@@ -2,39 +2,107 @@ name: Windows release
 
 on:
   push:
+    branches: [work]
+    paths:
+      - '.github/workflows/windows-release.yml'
+      - 'tools/windows/**'
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  publish:
+  build:
+    if: >-
+      github.repository == 'borusse0903/Co-Libri' &&
+      (github.ref == 'refs/heads/work' ||
+       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CO_LIBRI_WINDOWS_MANIFEST: ${{ runner.temp }}/colibri-windows-pack.json
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release source and version
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            git merge-base --is-ancestor HEAD refs/remotes/origin/work
+            if ($LASTEXITCODE -ne 0) { throw 'Release commit must be in the history of the work branch.' }
+            $version = node -p "require('./package.json').version"
+            if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'Git tag and package version differ.' }
+          }
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Build and verify Windows x64 archive
+      - name: Build and verify Windows x64 staging directory
         run: |
-          $version = node -p "require('./package.json').version"
-          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Git tag and package version differ." }
-          npx --no-install electron-builder --win dir --x64
+          npx --no-install electron-builder --win dir --x64 "-c.afterPack=./tools/windows/pack-manifest.cjs"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $app = 'dist/win-unpacked'
-          foreach ($file in @('Co-Libri.exe','resources/app.asar','resources/wissen/solibri-wissensindex.json','resources/app.asar.unpacked/app/ifc-worker.cjs','resources/app.asar.unpacked/node_modules/web-ifc/web-ifc-node.wasm')) {
-            if (!(Test-Path "$app/$file")) { throw "Missing $file" }
+          $staging = Get-Content -LiteralPath $env:CO_LIBRI_WINDOWS_MANIFEST -Raw | ConvertFrom-Json
+          foreach ($file in @('resources/app.asar','resources/wissen/solibri-wissensindex.json','resources/app.asar.unpacked/app/ifc-worker.cjs','resources/app.asar.unpacked/node_modules/web-ifc/web-ifc-node.wasm')) {
+            if (!(Test-Path -LiteralPath (Join-Path $staging.appDirectory $file) -PathType Leaf)) { throw "Missing $file" }
           }
+      - name: Sign and verify Co-Libri EXE
+        shell: pwsh
+        env:
+          CODE_SIGNING_PFX: ${{ secrets.CODE_SIGNING_PFX }}
+          CODE_SIGNING_PASSWORD: ${{ secrets.CODE_SIGNING_PASSWORD }}
+        run: ./tools/windows/sign.ps1 -Manifest $env:CO_LIBRI_WINDOWS_MANIFEST
+      - name: Package signed Windows x64 ZIP
+        run: |
+          $staging = Get-Content -LiteralPath $env:CO_LIBRI_WINDOWS_MANIFEST -Raw | ConvertFrom-Json
+          $version = node -p "require('./package.json').version"
           $name = "Co-Libri-$version-Windows-x64.zip"
-          Compress-Archive -Path "$app/*" -DestinationPath "dist/$name"
-          $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $name" | Set-Content -Encoding ascii "dist/$name.sha256"
-          "RELEASE_ARCHIVE=dist/$name" >> $env:GITHUB_ENV
+          $output = Join-Path $env:RUNNER_TEMP 'colibri-release'
+          $null = New-Item -Path $output -ItemType Directory
+          $archive = Join-Path $output $name
+          Compress-Archive -Path (Join-Path $staging.appDirectory '*') -DestinationPath $archive
+          $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$archive.sha256" -Value "$hash  $name" -Encoding ascii
+
+          # Check that the signed launcher really ended up in the archive.
+          $launcher = @($staging.executables)[0]
+          $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+          try {
+            $entry = $zip.GetEntry($launcher)
+            if (-not $entry) { throw "ZIP is missing $launcher." }
+            $stream = $entry.Open()
+            try { $packaged = (Get-FileHash -InputStream $stream).Hash }
+            finally { $stream.Dispose() }
+          }
+          finally { $zip.Dispose() }
+          $signed = (Get-FileHash -LiteralPath (Join-Path $staging.appDirectory $launcher)).Hash
+          if ($packaged -ne $signed) { throw 'The packaged launcher differs from the verified launcher.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-signed-x64
+          path: ${{ runner.temp }}/colibri-release/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-signed-x64
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          $version = node -p "require('./package.json').version"
-          gh release create $env:GITHUB_REF_NAME $env:RELEASE_ARCHIVE "$env:RELEASE_ARCHIVE.sha256" --verify-tag --title "Co-Libri $version" --notes "Portable Ausgabe für Windows x64. ZIP vollständig entpacken und Co-Libri.exe starten. Ollama und Sprachmodelle werden separat eingerichtet. Die EXE ist unsigniert."
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          archive="Co-Libri-$version-Windows-x64.zip"
+          sha256sum -c "$archive.sha256"
+          gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" --verify-tag             --title "Co-Libri $version"             --notes 'Signierte portable Ausgabe für Windows x64. ZIP vollständig entpacken und Co-Libri.exe starten. Ollama und Sprachmodelle werden separat eingerichtet.'
